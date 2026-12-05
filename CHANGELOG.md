@@ -2,7 +2,7 @@
 
 All notable changes to Warshati will be documented in this file.
 
-## Next version — not released yet
+## v1.9.0 — 05/12/2026
 Permissions for each account, repairmen who sign in, and an activity log that records everything
 
 ### 🚀 Major Upgrades

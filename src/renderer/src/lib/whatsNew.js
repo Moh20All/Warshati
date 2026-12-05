@@ -73,6 +73,60 @@ const RELEASES = {
       fr: ['La garantie par défaut est maintenant de 5 jours', 'Les longues fenêtres défilent', 'Les numéros de téléphone s\'affichent correctement en arabe', 'L\'en-tête des papiers met le logo à côté des infos de la boutique'],
       en: ['The default warranty is now 5 days', 'Long windows scroll', 'Phone numbers show correctly in Arabic', 'The paper header puts the logo beside the shop details']
     }
+  },
+  '1.9.0': {
+    slides: [
+      ['1', '/settings/users', {
+        ar: ['اختر ما يستطيع كل مستخدم فعله', 'علّم على الصفحات التي يراها كل مستخدم: التذاكر، نقطة البيع، الفواتير، المخزون وغيرها. وما تغلقه يُرفض في البرنامج نفسه، حتى لو حاول الدخول بطريقة أخرى.'],
+        fr: ['Choisissez ce que chaque utilisateur peut faire', 'Cochez les pages que chaque utilisateur voit : tickets, caisse, factures, stock et les autres. Ce que vous fermez est refusé par le programme lui-même, même si on essaie d\'y entrer autrement.'],
+        en: ['Choose what each user can do', 'Tick the pages each user sees: tickets, POS, invoices, stock and the rest. What you close is refused by the program itself, even if someone tries another way in.']
+      }],
+      ['2', '/settings/repairmen', {
+        ar: ['المصلّح يدخل بحسابه', 'فعّل «يستطيع الدخول إلى التطبيق» في صفحة المصلّح، وضع بريداً وكلمة مرور، واختر له صلاحيات إضافية إن أردت.'],
+        fr: ['Le réparateur se connecte avec son compte', 'Cochez « Peut se connecter » sur la fiche du réparateur, donnez-lui un e-mail et un mot de passe, et ajoutez des permissions si vous le voulez.'],
+        en: ['The repairman signs in with his own account', 'Tick "He can sign in" on the repairman\'s page, give him an email and a password, and add extra permissions if you want.']
+      }],
+      ['3', '/repairs/tickets', {
+        ar: ['المصلّح يرى تصليحاته فقط', 'نفس صفحة التذاكر، لكن فيها فقط التصليحات المسندة إليه: يكتب التشخيص، يأخذ القطع ويغيّر الحالة. أما الزبون والعربون والإلغاء والتسليم فتبقى عندك.'],
+        fr: ['Le réparateur ne voit que ses réparations', 'La même page des tickets, avec seulement les réparations qui lui sont confiées : il note le diagnostic, prend les pièces et change l\'état. Le client, l\'acompte, l\'annulation et la remise restent chez vous.'],
+        en: ['The repairman sees only his repairs', 'The same Tickets page, with only the repairs given to him: he writes the diagnosis, takes the parts and moves the status. The customer, the deposit, cancelling and handing back stay with you.']
+      }],
+      ['4', '/settings/activity', {
+        ar: ['سجل النشاط يسجّل كل شيء', 'كل عملية في المحل تُسجَّل وحدها: تذكرة، بيع، دفعة، تعديل فاتورة، دخول مستخدم… من فعلها ومتى.'],
+        fr: ['Le journal d\'activité enregistre tout', 'Chaque opération de la boutique est notée toute seule : ticket, vente, paiement, facture corrigée, connexion… qui l\'a faite et quand.'],
+        en: ['The activity log records everything', 'Every operation in the shop is logged by itself: ticket, sale, payment, corrected invoice, sign-in… who did it and when.']
+      }],
+      ['5', '/finance/suppliers', {
+        ar: ['اشترِ من المورد في نافذة واحدة', 'زر «عملية شراء جديدة»: اختر المورد أو اكتب اسماً جديداً فيُنشأ معها، واختر السلع أو أنشئ سلعة جديدة، وحدد ما تدفعه الآن: الكل أو جزء أو لا شيء. الباقي يصبح ديناً للمورد.'],
+        fr: ['Achetez chez le fournisseur dans une seule fenêtre', 'Le bouton « Nouvel achat » : choisissez le fournisseur ou saisissez un nouveau nom (il est créé avec l\'achat), choisissez les articles ou créez-en un, et dites ce que vous payez maintenant : tout, une partie ou rien. Le reste devient une dette envers lui.'],
+        en: ['Buy from a supplier in one window', 'The "New purchase" button: pick the supplier or type a new name (created with the purchase), pick the items or create one, and say what you pay now: all, a part or nothing. The rest becomes a debt to him.']
+      }],
+      ['6', '/settings/store', {
+        ar: ['أرقامك القانونية وضرائبك', 'NIF وNIS وRC وAI، ونسبة TVA وحق الطابع ومكان التحرير: كلها اختيارية وتُطبع على فواتير A4.'],
+        fr: ['Vos numéros légaux et vos taxes', 'NIF, NIS, RC, AI, taux de TVA, droit de timbre et lieu d\'émission : tout est facultatif et s\'imprime sur les factures A4.'],
+        en: ['Your legal numbers and taxes', 'NIF, NIS, RC, AI, VAT rate, stamp duty and place of issue: all optional, and printed on A4 invoices.']
+      }],
+      ['6.5', '/sales/invoices', {
+        ar: ['فاتورة A4 رسمية', 'الشعار والأرقام القانونية، بيانات الزبون أو المورد، المبلغ بالحروف، مدفوعة بالكامل أو المتبقي للدفع. اطبعها من الفواتير ومن المشتريات ومن التصليح المسلَّم.'],
+        fr: ['Une facture A4 officielle', 'Le logo et les numéros légaux, les infos du client ou du fournisseur, le montant en lettres, payée en totalité ou le reste à payer. Imprimez-la depuis les factures, les achats et les réparations livrées.'],
+        en: ['An official A4 invoice', 'The logo and legal numbers, the client or supplier details, the amount in words, paid in full or what is left to pay. Print it from invoices, purchases and delivered repairs.']
+      }],
+      ['7', '/repairs/tickets', {
+        ar: ['كل معلومة في التذكرة قابلة للتعديل', 'الزبون والجهاز والمشكلة والسعر التقديري والسعر النهائي… عدّلها في أي وقت. وسعر التصليح بعد الفوترة يمكن تصحيحه، والفاتورة والدين يتبعانه.'],
+        fr: ['Chaque information du ticket se modifie', 'Client, appareil, problème, prix estimé, prix final… modifiez-les à tout moment. Le prix d\'une réparation déjà facturée se corrige aussi : la facture et la dette suivent.'],
+        en: ['Every detail of a ticket can be edited', 'Customer, device, problem, estimated price, final price… edit them any time. The price of an already invoiced repair can be corrected too: the invoice and the debt follow.']
+      }],
+      ['8', '/repairs/tickets', {
+        ar: ['قطعة الغيار بحرفين فقط', 'اكتب بضعة أحرف وتظهر القطعة. والقطع التي تأخذها من المخزون تجدها بالبحث بالاسم أو الموديل أو الباركود.'],
+        fr: ['La pièce détachée en deux lettres', 'Tapez quelques lettres et la pièce apparaît. Celles que vous prenez dans le stock se trouvent par le nom, le modèle ou le code-barres.'],
+        en: ['The spare part in two letters', 'Type a few letters and the part comes up. The ones you take from stock are found by name, model or barcode.']
+      }]
+    ],
+    also: {
+      ar: ['تعديل الفاتورة بعد البيع: بدّل سلعة أو سعراً والمخزون والدين يتبعان', 'تعديل بيانات الزبون مع العنوان وNIF', 'ملصق التصليح 50×25 يتّسع الآن لوصف العطل', 'شبكة المحل متاحة الآن مع خطة Pro أيضاً', 'تطبيق الهاتف: نفس الجديد'],
+      fr: ['Facture modifiable après la vente : changez un article ou un prix, le stock et la dette suivent', 'Fiche client modifiable, avec adresse et NIF', 'L\'étiquette de réparation 50×25 accueille maintenant la panne', 'Le réseau de la boutique est aussi inclus dans le plan Pro', 'Application mobile : les mêmes nouveautés'],
+      en: ['Edit an invoice after the sale: change an item or a price, stock and debt follow', 'Edit a customer, with address and NIF', 'The 50×25 repair sticker now fits the problem', 'The shop network now also comes with the Pro plan', 'Mobile app: the same news']
+    }
   }
 }
 
