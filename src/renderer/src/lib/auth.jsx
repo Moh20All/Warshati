@@ -9,22 +9,36 @@ export function AuthProvider({ children }) {
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        if (token) {
-            // Verify token is still valid
-            api.get('/auth/me')
+        if (!token) {
+            setLoading(false)
+            return
+        }
+        let lastSync = 0
+        const syncMe = () => {
+            lastSync = Date.now()
+            return api.get('/auth/me')
                 .then(res => {
                     setUser(res.data.user)
+                    localStorage.setItem('warshati_user', JSON.stringify(res.data.user))
                 })
                 .catch(() => {
-                    // Token invalid, clear everything
+                    // Token invalid or user deactivated, clear everything
                     localStorage.removeItem('warshati_token')
                     localStorage.removeItem('warshati_user')
                     setToken(null)
                     setUser(null)
                 })
-                .finally(() => setLoading(false))
-        } else {
-            setLoading(false)
+        }
+        syncMe().finally(() => setLoading(false))
+
+        // Immediately sync permissions if an API call returns 403 or when window regains focus
+        const onForbidden = () => syncMe()
+        const onFocus = () => { if (Date.now() - lastSync > 5000) syncMe() }
+        window.addEventListener('warshati:forbidden', onForbidden)
+        window.addEventListener('focus', onFocus)
+        return () => {
+            window.removeEventListener('warshati:forbidden', onForbidden)
+            window.removeEventListener('focus', onFocus)
         }
     }, [token])
 
@@ -58,8 +72,8 @@ export function AuthProvider({ children }) {
         isAuthenticated: !!token && !!user,
         isOwner: user?.role === 'OWNER',
         can,
-        // A repairman's login without the Repairs permission: he works on the repairs given to him
-        ownRepairsOnly: !can('repairs') && can('my_repairs')
+        // A repairman's login without the Tickets permission: he works on the repairs given to him
+        ownRepairsOnly: !can('tickets') && can('my_repairs')
     }
 
     return (

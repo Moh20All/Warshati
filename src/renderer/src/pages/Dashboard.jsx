@@ -71,7 +71,7 @@ export default function Dashboard() {
         </div>
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 30px;">
-          <div>
+          ${dash?.tickets ? `<div>
             <h3 style="font-size: 16px; border-bottom: 1px dotted #000; padding-bottom: 5px; margin-bottom: 15px;">Recent Active Tickets</h3>
             ${activeTickets.slice(0, 10).map(t => `
                <div style="font-size: 12px; margin-bottom: 8px; border-bottom: 1px dotted #000; padding-bottom: 5px;">
@@ -79,8 +79,8 @@ export default function Dashboard() {
                   <div style="color: #000;">Status: ${t.status} | Priority: ${t.priority}</div>
                </div>
             `).join('')}
-          </div>
-          <div>
+          </div>` : ''}
+          ${dash?.todaySales ? `<div>
             <h3 style="font-size: 16px; border-bottom: 1px dotted #000; padding-bottom: 5px; margin-bottom: 15px;">Recent Shop Sales</h3>
             ${todaySales.slice(0, 10).map(s => `
                <div style="font-size: 12px; margin-bottom: 8px; border-bottom: 1px dotted #000; padding-bottom: 5px;">
@@ -88,7 +88,7 @@ export default function Dashboard() {
                   <div style="color: #000;">${s.customer?.name || 'Walk-in'} | ${s.paymentMethod}</div>
                </div>
             `).join('')}
-          </div>
+          </div>` : ''}
         </div>
       </div>
     `
@@ -126,8 +126,8 @@ export default function Dashboard() {
       {/* Quick Access Buttons */}
       <div className="flex flex-wrap gap-2 mb-6">
         {[
-          { label: t('dashboard.new_ticket'), icon: Plus, path: '/repairs/tickets/new', perm: 'repairs', color: 'bg-primary text-primary-foreground border-primary hover:bg-primary-hover' },
-          { label: t('dashboard.new_sale'), icon: ShoppingCart, path: '/sales/pos', perm: 'sales', color: 'bg-secondary text-secondary-foreground border-transparent hover:bg-accent hover:text-accent-foreground' },
+          { label: t('dashboard.new_ticket'), icon: Plus, path: '/repairs/tickets/new', perm: 'tickets', color: 'bg-primary text-primary-foreground border-primary hover:bg-primary-hover' },
+          { label: t('dashboard.new_sale'), icon: ShoppingCart, path: '/sales/pos', perm: 'pos', color: 'bg-secondary text-secondary-foreground border-transparent hover:bg-accent hover:text-accent-foreground' },
           { label: t('dashboard.add_customer'), icon: UserPlus, path: '/customers?new=1', perm: 'customers', color: 'bg-secondary text-secondary-foreground border-transparent hover:bg-accent hover:text-accent-foreground' },
           { label: t('dashboard.add_expense'), icon: Receipt, path: '/finance/expenses?new=1', perm: 'expenses', color: 'bg-secondary text-secondary-foreground border-transparent hover:bg-accent hover:text-accent-foreground' },
           { label: t('dashboard.daily_close'), icon: CalendarCheck, path: '/finance/daily-close', perm: 'daily_close', color: 'bg-secondary text-secondary-foreground border-transparent hover:bg-accent hover:text-accent-foreground' },
@@ -189,10 +189,10 @@ export default function Dashboard() {
         </div>}
 
         {/* Recent Sales */}
-        {can('sales') && <div className="border border-border rounded-md bg-card">
+        {can('pos', 'invoices') && <div className="border border-border rounded-md bg-card">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <h3 className="font-semibold text-foreground">{t('dashboard.recent_sales')}</h3>
-            <button onClick={() => navigate('/sales/invoices')} className="text-xs text-primary hover:underline cursor-pointer">{t('dashboard.view_all')}</button>
+            {can('invoices') && <button onClick={() => navigate('/sales/invoices')} className="text-xs text-primary hover:underline cursor-pointer">{t('dashboard.view_all')}</button>}
           </div>
           <div className="divide-y divide-border">
             {recentSales.length === 0 ? (

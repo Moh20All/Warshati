@@ -54,15 +54,19 @@ function P({ children }) { return <ProtectedRoute>{children}</ProtectedRoute> }
 
 // Pages an account may open: an owner all of them, anyone else those ticked for it (any one of `perm`)
 function A({ perm, children }) {
-  const { can, loading } = useAuth()
-  if (!loading && !can(...perm)) return <Navigate to="/dashboard" replace />
+  const { can, isAuthenticated, loading } = useAuth()
+  if (loading) return <FullPageSpinner />
+  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!can(...perm)) return <Navigate to="/dashboard" replace />
   return <ProtectedRoute>{children}</ProtectedRoute>
 }
 
 // Owner-only pages: everyone else is sent back to the dashboard
 function O({ children }) {
-  const { isOwner, loading } = useAuth()
-  if (!loading && !isOwner) return <Navigate to="/dashboard" replace />
+  const { isOwner, isAuthenticated, loading } = useAuth()
+  if (loading) return <FullPageSpinner />
+  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!isOwner) return <Navigate to="/dashboard" replace />
   return <ProtectedRoute>{children}</ProtectedRoute>
 }
 
@@ -138,18 +142,18 @@ export default function App() {
         {/* Inventory */}
         <Route path="/inventory" element={<A perm={['inventory', 'inventory_edit']}><InventoryList /></A>} />
         <Route path="/inventory/accessories" element={<A perm={['inventory', 'inventory_edit']}><AccessoriesPage /></A>} />
-        <Route path="/devices" element={<P><DevicesPage /></P>} />
+        <Route path="/devices" element={<A perm={['devices']}><DevicesPage /></A>} />
 
         {/* Repairs */}
-        <Route path="/repairs/checkins" element={<A perm={['repairs']}><CheckInList /></A>} />
-        <Route path="/repairs/tickets" element={<A perm={['repairs', 'my_repairs']}><TicketList /></A>} />
-        <Route path="/repairs/tickets/:id" element={<A perm={['repairs', 'my_repairs']}><TicketDetail /></A>} />
-        <Route path="/repairs/warranty" element={<A perm={['repairs']}><WarrantyList /></A>} />
+        <Route path="/repairs/checkins" element={<A perm={['checkins']}><CheckInList /></A>} />
+        <Route path="/repairs/tickets" element={<A perm={['tickets', 'my_repairs']}><TicketList /></A>} />
+        <Route path="/repairs/tickets/:id" element={<A perm={['tickets', 'my_repairs']}><TicketDetail /></A>} />
+        <Route path="/repairs/warranty" element={<A perm={['warranty']}><WarrantyList /></A>} />
         <Route path="/repairs/trade-ins" element={<A perm={['tradeins']}><TradeInList /></A>} />
 
         {/* Sales */}
-        <Route path="/sales/pos" element={<A perm={['sales']}><POS /></A>} />
-        <Route path="/sales/invoices" element={<A perm={['sales']}><InvoiceList /></A>} />
+        <Route path="/sales/pos" element={<A perm={['pos']}><POS /></A>} />
+        <Route path="/sales/invoices" element={<A perm={['invoices']}><InvoiceList /></A>} />
 
         {/* Finance */}
         <Route path="/finance/expenses" element={<A perm={['expenses']}><ExpenseList /></A>} />

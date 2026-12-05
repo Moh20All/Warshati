@@ -33,24 +33,24 @@ export default function Sidebar({ onShowShortcuts }) {
         { name: t('navigation.dashboard'), path: '/dashboard', icon: LayoutDashboard },
         { name: t('navigation.customers'), path: '/customers', icon: Contact, perm: ['customers'] },
         { name: t('navigation.inventory'), path: '/inventory', icon: Package, kbd: 'F7', perm: ['inventory', 'inventory_edit'] },
-        { name: t('navigation.devices'), path: '/devices', icon: Smartphone }
+        { name: t('navigation.devices'), path: '/devices', icon: Smartphone, perm: ['devices'] }
       ]
     },
     {
       group: t('navigation.groups.repairs'),
       items: [
         // Check-in can be switched off (Settings → Store → Features)
-        ...(store?.featCheckIn === false ? [] : [{ name: t('navigation.check_in'), path: '/repairs/checkins', icon: ClipboardList, kbd: 'F4', perm: ['repairs'] }]),
-        { name: t('navigation.tickets'), path: '/repairs/tickets', icon: Ticket, kbd: 'F6', perm: ['repairs', 'my_repairs'] },
-        { name: t('navigation.warranty'), path: '/repairs/warranty', icon: Shield, perm: ['repairs'] },
+        ...(store?.featCheckIn === false ? [] : [{ name: t('navigation.check_in'), path: '/repairs/checkins', icon: ClipboardList, kbd: 'F4', perm: ['checkins'] }]),
+        { name: t('navigation.tickets'), path: '/repairs/tickets', icon: Ticket, kbd: 'F6', perm: ['tickets', 'my_repairs'] },
+        { name: t('navigation.warranty'), path: '/repairs/warranty', icon: Shield, perm: ['warranty'] },
         { name: t('navigation.trade_ins'), path: '/repairs/trade-ins', icon: ArrowLeftRight, perm: ['tradeins'] }
       ]
     },
     {
       group: t('navigation.groups.sales'),
       items: [
-        { name: t('navigation.pos'), path: '/sales/pos', icon: ShoppingCart, kbd: 'F2', perm: ['sales'] },
-        { name: t('navigation.invoices'), path: '/sales/invoices', icon: Receipt, perm: ['sales'] }
+        { name: t('navigation.pos'), path: '/sales/pos', icon: ShoppingCart, kbd: 'F2', perm: ['pos'] },
+        { name: t('navigation.invoices'), path: '/sales/invoices', icon: Receipt, perm: ['invoices'] }
       ]
     },
     {

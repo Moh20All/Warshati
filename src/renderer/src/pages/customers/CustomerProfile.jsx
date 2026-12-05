@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Phone, Mail, StickyNote, Wrench, ShoppingCart, CreditCard, ArrowLeftRight } from 'lucide-react'
 import api from '../../lib/api'
 import { useCurrency } from '../../lib/currency'
+import { useAuth } from '../../lib/auth'
 import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -14,14 +15,19 @@ export default function CustomerProfile() {
   const { t } = useTranslation()
   const { id } = useParams()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState('repairs')
+  const { can } = useAuth()
 
   const tabs = [
-    { key: 'repairs', label: t('customers.tabs.repairs'), icon: Wrench },
-    { key: 'sales', label: t('customers.tabs.sales'), icon: ShoppingCart },
-    { key: 'debt', label: t('customers.tabs.debt'), icon: CreditCard },
-    { key: 'tradeins', label: t('customers.tabs.tradeins'), icon: ArrowLeftRight }
-  ]
+    { key: 'repairs', label: t('customers.tabs.repairs'), icon: Wrench, perm: ['tickets', 'my_repairs'] },
+    { key: 'sales', label: t('customers.tabs.sales'), icon: ShoppingCart, perm: ['invoices'] },
+    { key: 'debt', label: t('customers.tabs.debt'), icon: CreditCard, perm: ['debts'] },
+    { key: 'tradeins', label: t('customers.tabs.tradeins'), icon: ArrowLeftRight, perm: ['tradeins'] }
+  ].filter(tab => can(...tab.perm))
+
+  const [activeTab, setActiveTab] = useState(tabs[0]?.key || null)
+  useEffect(() => {
+    if (tabs.length && !tabs.some(tab => tab.key === activeTab)) setActiveTab(tabs[0].key)
+  }, [tabs.map(x => x.key).join(','), activeTab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: customer, isLoading } = useQuery({
     queryKey: ['customer', id],

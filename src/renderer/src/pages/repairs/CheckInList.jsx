@@ -14,10 +14,12 @@ import Badge from '../../components/ui/Badge'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Modal from '../../components/ui/Modal'
 import DevicePicker from '../../components/DevicePicker'
+import { useAuth } from '../../lib/auth'
 
 export default function CheckInList() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const { can } = useAuth()
   const queryClient = useQueryClient()
   const toast = useToast()
   const print = usePrint()
@@ -118,7 +120,7 @@ export default function CheckInList() {
       render: (_, r) => (
         <div className="flex items-center justify-end gap-1">
           <button onClick={(e) => { e.stopPropagation(); handlePrint(r) }} className="p-1.5 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer" title={t('repairs.checkin.print')}><Printer className="h-3.5 w-3.5" /></button>
-          {!r.convertedAt && (
+          {!r.convertedAt && can('tickets') && (
             <button onClick={(e) => { e.stopPropagation(); navigate(`/repairs/tickets/new?checkinId=${r.id}`) }} className="p-1.5 rounded-sm text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer" title={t('repairs.checkin.convert')}><ArrowRight className="h-3.5 w-3.5" /></button>
           )}
         </div>

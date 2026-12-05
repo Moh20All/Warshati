@@ -11,10 +11,12 @@ import Table from '../../components/ui/Table'
 import Badge from '../../components/ui/Badge'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Modal from '../../components/ui/Modal'
+import { useAuth } from '../../lib/auth'
 
 export default function WarrantyList() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { can } = useAuth()
   const queryClient = useQueryClient()
   const toast = useToast()
   const [showFile, setShowFile] = useState(false)
@@ -31,7 +33,7 @@ export default function WarrantyList() {
   const searchTicket = async () => {
     if (!ticketSearch) return
     try {
-      const res = await api.get('/tickets', { params: { search: ticketSearch } })
+      const res = await api.get('/warranty/tickets', { params: { search: ticketSearch } })
       const delivered = res.data.tickets?.filter(t => t.status === 'DELIVERED')
       if (delivered?.length > 0) { setFoundTicket(delivered[0]) }
       else { toast.warning(t('repairs.warranty.err_notfound')); setFoundTicket(null) }
@@ -68,7 +70,7 @@ export default function WarrantyList() {
     { key: 'resolution', label: t('repairs.warranty.resolution'), render: (v) => v || '—' },
     { key: 'createdAt', label: t('repairs.warranty.filed'), render: (v) => new Date(v).toLocaleDateString() },
     { key: 'actions', label: '', className: 'text-right',
-      render: (_, r) => !r.newTicketId && (
+      render: (_, r) => !r.newTicketId && can('tickets') && (
         <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); createTicketMutation.mutate(r.id) }} loading={createTicketMutation.isPending}>
           <ArrowRight className="h-3.5 w-3.5" /> {t('repairs.warranty.create_ticket')}
         </Button>

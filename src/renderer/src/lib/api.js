@@ -21,7 +21,7 @@ api.interceptors.request.use((config) => {
     return config
 })
 
-// Handle 401 responses — redirect to login
+// Handle 401/403 responses — redirect on 401, refresh live permissions on 403
 api.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -32,6 +32,8 @@ api.interceptors.response.use(
             if (!window.location.hash.includes('/login') && !window.location.hash.includes('/setup')) {
                 window.location.hash = '#/login'
             }
+        } else if (error.response?.status === 403) {
+            window.dispatchEvent(new Event('warshati:forbidden'))
         }
         return Promise.reject(error)
     }
