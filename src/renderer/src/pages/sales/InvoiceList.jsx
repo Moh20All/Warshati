@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Search, Printer, Undo2 } from 'lucide-react'
+import { Search, Printer, Undo2, FileText, Pencil } from 'lucide-react'
 import api from '../../lib/api'
 import { printHeader } from '../../lib/printKit'
+import { saleInvoiceHtml } from '../../lib/a4'
+import EditSaleModal from '../../components/EditSaleModal'
 import { useCurrency } from '../../lib/currency'
 import { useAuth } from '../../lib/auth'
 import { usePrint } from '../../lib/usePrint'
@@ -28,6 +30,7 @@ export default function InvoiceList() {
   const [search, setSearch] = useState('')
   const [refundSale, setRefundSale] = useState(null)
   const [refundReason, setRefundReason] = useState('')
+  const [editSale, setEditSale] = useState(null)
   const print = usePrint()
 
   const refundMutation = useMutation({
@@ -119,6 +122,9 @@ export default function InvoiceList() {
     print.print(html)
   }
 
+  // The A4 invoice: shop logo and legal numbers, client, lines, paid in full or what is left to pay
+  const printA4 = (s) => print.print(saleInvoiceHtml({ t, dir: i18n.dir(), store, cur, sale: s }), 'invoice')
+
   const exportRows = (sales || []).map(s => ({
     number: s.saleNumber, date: s.createdAt,
     customer: s.customer?.name || t('sales.invoices.walk_in'),
@@ -144,6 +150,10 @@ export default function InvoiceList() {
         {can('refunds') && r.status !== 'REFUNDED' && !r.repairTicketId && (
           <button onClick={(e) => { e.stopPropagation(); setRefundSale(r); setRefundReason('') }} title={t('sales.invoices.btn_refund')} className="p-1.5 rounded-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"><Undo2 className="h-3.5 w-3.5" /></button>
         )}
+        {can('corrections') && r.status !== 'REFUNDED' && !r.repairTicketId && (
+          <button onClick={(e) => { e.stopPropagation(); setEditSale(r) }} title={t('edit_invoice.btn')} aria-label={t('edit_invoice.btn')} className="p-1.5 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"><Pencil className="h-3.5 w-3.5" /></button>
+        )}
+        <button onClick={(e) => { e.stopPropagation(); printA4(r) }} title={t('invoice.btn_a4')} aria-label={t('invoice.btn_a4')} className="p-1.5 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"><FileText className="h-3.5 w-3.5" /></button>
         <button onClick={(e) => { e.stopPropagation(); printReceipt(r) }} className="p-1.5 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"><Printer className="h-3.5 w-3.5" /></button>
       </div>
     )}
@@ -168,6 +178,8 @@ export default function InvoiceList() {
       {isLoading ? <div className="text-center py-12 text-sm text-muted-foreground">Loading...</div>
         : <Table columns={columns} data={sales || []} emptyTitle={t('sales.invoices.empty_title')} emptyDescription={t('sales.invoices.empty_desc')} />}
       {data?.limited && <p className="mt-3 text-xs text-muted-foreground">{t('lists.latest', { shown: sales.length, total: data.total })}</p>}
+
+      <EditSaleModal sale={editSale} onClose={() => setEditSale(null)} />
 
       <Modal open={!!refundSale} onClose={() => setRefundSale(null)} title={t('sales.invoices.refund_title', { num: refundSale?.saleNumber })}
         footer={<><Button variant="outline" onClick={() => setRefundSale(null)} disabled={refundMutation.isPending}>{t('sales.invoices.refund_cancel')}</Button><Button variant="danger" onClick={() => refundMutation.mutate({ id: refundSale.id, reason: refundReason })} loading={refundMutation.isPending}>{t('sales.invoices.refund_confirm')}</Button></>}>

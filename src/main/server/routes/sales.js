@@ -236,12 +236,79 @@ router.post('/:id/refund', requirePerm('invoices'), requirePerm('refunds'), asyn
   }
 })
 
-// PUT /api/sales/:id — correct an invoice after the sale (the client swaps an item, the price changes…).
-// Stock follows the new lines, the debt follows the new total. Money rules, so the books stay true:
+// ── Correcting what a client owes after the sale (an invoice edit, or a repair whose price changed) ──
+// Money rules, so the books stay true:
 // - a total that stays or grows: the paid amount stays, the rest is a client debt (a client is needed);
 //   payNow is collected now (added to the till money the same day, a debt payment on an older invoice)
 // - a total below what the client already paid: only the same day (cash given back is today's cash)
-// Repair invoices are not changed here (their price comes from the repair), nor refunded ones.
+// - never below a repair deposit (that cash came in on an earlier day)
+
+/** What the money looks like after the total changes, or a SaleError saying why it cannot */
+export function planMoney(sale, total, payNow, cid) {
+  const debtPaid = sale.debtEntry ? parseFloat(sale.debtEntry.paidAmount) : 0
+  const oldPaid = parseFloat(sale.amountPaid)
+  const deposit = parseFloat(sale.depositApplied || 0)
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const sameDay = sale.createdAt >= today
+  let tillPaid = oldPaid
+  if (total - debtPaid < oldPaid) {
+    if (!sameDay) throw new SaleError('GIVE_BACK_OLD')
+    tillPaid = total - debtPaid
+    if (tillPaid < deposit) throw new SaleError('The client already paid more than the new total')
+  } else if (sameDay) {
+    tillPaid = Math.min(oldPaid + payNow, total - debtPaid)
+  }
+  const owed = total - tillPaid - debtPaid
+  if (owed > 0.001 && !cid) throw new SaleError('A customer is required when something is left to pay')
+  return { tillPaid, owed, debtPaid, sameDay, payNow, giveBack: Math.max(0, oldPaid - tillPaid) }
+}
+
+/** The sale's own money columns for that plan */
+export function moneyFields(sale, plan) {
+  const owing = plan.owed > 0.001
+  return {
+    amountPaid: plan.tillPaid, change: 0, status: owing ? 'CREDIT' : 'COMPLETED',
+    paymentMethod: owing ? (plan.tillPaid > 0 || plan.debtPaid > 0 ? 'SPLIT' : 'CREDIT') : (['CREDIT', 'SPLIT'].includes(sale.paymentMethod) ? 'CASH' : sale.paymentMethod)
+  }
+}
+
+/** Inside a transaction, after the sale row was updated: the debt follows (created, resized, or closed) */
+export async function applyDebt(tx, sale, plan, total, cid) {
+  const owing = plan.owed > 0.001
+  let debt = sale.debtEntry
+  if (owing && !debt) {
+    debt = await tx.debtEntry.create({
+      data: {
+        customerId: cid, saleId: sale.id, repairTicketId: sale.repairTicketId || null, type: sale.repairTicketId ? 'REPAIR_CREDIT' : 'SALE_CREDIT',
+        totalAmount: total - plan.tillPaid, paidAmount: 0, remaining: plan.owed, status: 'OPEN'
+      }
+    })
+  } else if (debt) {
+    await tx.debtEntry.update({
+      where: { id: debt.id },
+      data: {
+        customerId: cid || debt.customerId, totalAmount: total - plan.tillPaid, remaining: Math.max(0, plan.owed),
+        status: !owing ? 'SETTLED' : plan.debtPaid > 0 ? 'PARTIAL' : 'OPEN'
+      }
+    })
+  }
+  // An older invoice: what the client pays now is a debt payment dated today
+  if (owing && !plan.sameDay && plan.payNow > 0) {
+    const pay = Math.min(plan.payNow, plan.owed)
+    await tx.debtPayment.create({ data: { debtEntryId: debt.id, amount: pay, notes: `Invoice ${sale.saleNumber} corrected` } })
+    await tx.debtEntry.update({
+      where: { id: debt.id },
+      data: { paidAmount: plan.debtPaid + pay, remaining: plan.owed - pay, status: plan.owed - pay <= 0.001 ? 'SETTLED' : 'PARTIAL' }
+    })
+    await tx.sale.update({ where: { id: sale.id }, data: { status: plan.owed - pay <= 0.001 ? 'COMPLETED' : 'CREDIT' } })
+  }
+}
+
+export { SaleError }
+
+// PUT /api/sales/:id — correct an invoice after the sale (the client swaps an item, the price changes…).
+// Stock follows the new lines, the debt follows the new total (rules above).
+// Repair invoices are not changed here (their price is corrected on the repair), nor refunded ones.
 router.put('/:id', requirePerm('invoices'), requirePerm('corrections'), async (req, res) => {
   try {
     const { items, discount, customerId, notes } = req.body
@@ -260,30 +327,13 @@ router.put('/:id', requirePerm('invoices'), requirePerm('corrections'), async (r
       if (!item.inventoryItemId && !String(item.description || item.name || '').trim()) return res.status(400).json({ error: 'Each line needs an item or a description' })
     }
 
-    const subtotal = items.reduce((s, i) => s + parseFloat(i.unitPrice) * i.quantity, 0)
+    const subtotal = items.reduce((sum, i) => sum + parseFloat(i.unitPrice) * i.quantity, 0)
     const disc = discount === undefined ? parseFloat(sale.discountAmount) : (parseFloat(discount) || 0)
     const total = subtotal - disc - parseFloat(sale.tradeInCredit)
     if (total < 0) return res.status(400).json({ error: 'Discount and trade-in credit cannot exceed the subtotal' })
 
     const cid = customerId === undefined ? sale.customerId : (customerId || null)
-    const debtPaid = sale.debtEntry ? parseFloat(sale.debtEntry.paidAmount) : 0
-    const oldPaid = parseFloat(sale.amountPaid)
-    const today = new Date(); today.setHours(0, 0, 0, 0)
-    const sameDay = sale.createdAt >= today
-    const payNow = Math.max(0, parseFloat(req.body.payNow) || 0)
-
-    // Till money after the edit
-    let tillPaid = oldPaid
-    if (total - debtPaid < oldPaid) {
-      if (!sameDay) return res.status(400).json({ error: 'GIVE_BACK_OLD' })
-      tillPaid = total - debtPaid
-      if (tillPaid < 0) return res.status(400).json({ error: 'The client already paid more in debt payments than the new total' })
-    } else if (sameDay) {
-      tillPaid = Math.min(oldPaid + payNow, total - debtPaid)
-    }
-    const owed = total - tillPaid - debtPaid
-    if (owed > 0.001 && !cid) return res.status(400).json({ error: 'A customer is required when something is left to pay' })
-    const giveBack = Math.max(0, oldPaid - tillPaid)
+    const plan = planMoney(sale, total, Math.max(0, parseFloat(req.body.payNow) || 0), cid)
 
     const updated = await prisma.$transaction(async (tx) => {
       // Old lines go back on the shelf, then the new ones are taken from it
@@ -311,53 +361,23 @@ router.put('/:id', requirePerm('invoices'), requirePerm('corrections'), async (r
         })
       }
       await tx.saleItem.deleteMany({ where: { saleId: sale.id } })
-
-      const owing = owed > 0.001
       await tx.sale.update({
         where: { id: sale.id },
         data: {
-          customerId: cid, subtotal, discountAmount: disc, total, amountPaid: tillPaid, change: 0,
-          status: owing ? 'CREDIT' : 'COMPLETED',
-          paymentMethod: owing ? (tillPaid > 0 || debtPaid > 0 ? 'SPLIT' : 'CREDIT') : (['CREDIT', 'SPLIT'].includes(sale.paymentMethod) ? 'CASH' : sale.paymentMethod),
+          customerId: cid, subtotal, discountAmount: disc, total, ...moneyFields(sale, plan),
           notes: notes === undefined ? sale.notes : (notes || null),
           items: { create: lines }
         }
       })
-
-      // The debt follows: created, resized, or closed when nothing is left to pay
-      let debt = sale.debtEntry
-      if (owing && !debt) {
-        debt = await tx.debtEntry.create({
-          data: { customerId: cid, saleId: sale.id, type: 'SALE_CREDIT', totalAmount: total - tillPaid, paidAmount: 0, remaining: owed, status: 'OPEN' }
-        })
-      } else if (debt) {
-        await tx.debtEntry.update({
-          where: { id: debt.id },
-          data: {
-            customerId: cid || debt.customerId, totalAmount: total - tillPaid, remaining: Math.max(0, owed),
-            status: !owing ? 'SETTLED' : debtPaid > 0 ? 'PARTIAL' : 'OPEN'
-          }
-        })
-      }
-      // An older invoice: what the client pays now is a debt payment dated today
-      if (owing && !sameDay && payNow > 0) {
-        const pay = Math.min(payNow, owed)
-        await tx.debtPayment.create({ data: { debtEntryId: debt.id, amount: pay, notes: `Invoice ${sale.saleNumber} corrected` } })
-        await tx.debtEntry.update({
-          where: { id: debt.id },
-          data: { paidAmount: debtPaid + pay, remaining: owed - pay, status: owed - pay <= 0.001 ? 'SETTLED' : 'PARTIAL' }
-        })
-        await tx.sale.update({ where: { id: sale.id }, data: { status: owed - pay <= 0.001 ? 'COMPLETED' : 'CREDIT' } })
-      }
-
+      await applyDebt(tx, sale, plan, total, cid)
       return tx.sale.findUnique({
         where: { id: sale.id },
         include: { customer: true, items: { include: { inventoryItem: true } }, debtEntry: true }
       })
     })
 
-    audit(req, 'sale_edit', sale.saleNumber, { total: [Number(sale.total), total], ...(giveBack > 0 ? { giveBack } : {}) })
-    res.json({ sale: updated, giveBack })
+    audit(req, 'sale_edit', sale.saleNumber, { total: [Number(sale.total), total], ...(plan.giveBack > 0 ? { giveBack: plan.giveBack } : {}) })
+    res.json({ sale: updated, giveBack: plan.giveBack })
   } catch (err) {
     if (err instanceof SaleError) return res.status(400).json({ error: err.message })
     logger.error('Edit sale error:', err)

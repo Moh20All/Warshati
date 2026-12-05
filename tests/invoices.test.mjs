@@ -130,6 +130,22 @@ try {
   check('a repair invoice cannot be changed here', (await o('PUT', `/sales/${repairSale.id}`, { items: [line(item, 1, 4000)] })).status, 400)
   check('(the ticket was delivered)', delivered.status, 'DELIVERED')
 
+  // The price of an invoiced repair can still be corrected: the invoice and the debt follow
+  const salesOf = async () => (await o('GET', '/sales')).data.sales.find(s => s.repairTicketId === ticket.id)
+  r = await o('PUT', `/tickets/${ticket.id}`, { finalCost: 6000 })
+  check('repair price raised after the invoice', r.status, 200)
+  let rs = await salesOf()
+  check('...invoice total 6000, line 6000', Number(rs.total) === 6000 && Number(rs.items[0].unitPrice) === 6000, true)
+  check('...the extra 1000 is a repair debt', Number(rs.debtEntry?.remaining) === 1000 && rs.debtEntry?.type === 'REPAIR_CREDIT' && rs.status === 'CREDIT', true)
+  check('...the ticket price follows', Number((await o('GET', `/tickets/${ticket.id}`)).data.ticket.finalCost), 6000)
+  r = await o('PUT', `/tickets/${ticket.id}`, { finalCost: 4000 })
+  check('lowered to 4000 the same day: accepted', r.status, 200)
+  rs = await salesOf()
+  check('...invoice 4000, paid 4000, debt closed', Number(rs.total) === 4000 && Number(rs.amountPaid) === 4000 && rs.debtEntry?.status === 'SETTLED' && rs.status === 'COMPLETED', true)
+  check('repair price emptied is ignored (the invoice keeps its price)', (await o('PUT', `/tickets/${ticket.id}`, { finalCost: '' })).status, 200)
+  check('...price still 4000', Number((await salesOf()).total), 4000)
+  check('a user without Corrections cannot reprice an invoiced repair', (await call(buyer, 'PUT', `/tickets/${ticket.id}`, { finalCost: 100 })).status, 403)
+
   // Who may do it, and the log
   await o('POST', '/users', { name: 'Clerk', email: 'c@t.local', password: 'pw123456', role: 'STAFF' })
   const clerk = (await call(null, 'POST', '/auth/login', { email: 'c@t.local', password: 'pw123456' })).data.token

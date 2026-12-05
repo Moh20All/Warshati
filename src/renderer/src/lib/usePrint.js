@@ -6,11 +6,14 @@
  * If no printer → shows the system print dialog via Electron IPC (no window.open).
  */
 export function usePrint() {
-  const getPrinterConfig = (type = 'receipt') => ({
-    printerName: localStorage.getItem('warshati_printer') || '',
-    width: localStorage.getItem(`warshati_${type}_width`) || '80mm',
-    area: localStorage.getItem('warshati_print_area') || '' // printable width in mm; empty = 72 (80 mm paper) / 48 (58 mm)
-  })
+  // 'invoice' = an A4 page: never sent silently to the receipt printer, the system dialog picks the A4 printer (or PDF)
+  const getPrinterConfig = (type = 'receipt') => type === 'invoice'
+    ? { printerName: '', width: 'A4', area: '' }
+    : {
+      printerName: localStorage.getItem('warshati_printer') || '',
+      width: localStorage.getItem(`warshati_${type}_width`) || '80mm',
+      area: localStorage.getItem('warshati_print_area') || '' // printable width in mm; empty = 72 (80 mm paper) / 48 (58 mm)
+    }
 
   /**
    * Print HTML content.
@@ -18,7 +21,7 @@ export function usePrint() {
    * - Otherwise → system print dialog via IPC (Electron-safe, no window.open).
    * 
    * @param {string} html - The HTML content to print
-   * @param {string} type - Document type: 'receipt', 'ticket', or 'report'
+   * @param {string} type - Document type: 'receipt', 'ticket', 'report' or 'invoice' (A4)
    * @returns {Promise<{success: boolean, error?: string}>}
    */
   const print = async (html, type = 'receipt') => {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus, Search, Phone } from 'lucide-react'
+import { Plus, Search, Phone, ShoppingBag } from 'lucide-react'
 import api from '../../lib/api'
 import { useCurrency } from '../../lib/currency'
 import { useToast } from '../../components/ui/Toast'
@@ -11,6 +11,7 @@ import Input from '../../components/ui/Input'
 import Table from '../../components/ui/Table'
 import Modal from '../../components/ui/Modal'
 import { ImportButton } from '../../components/ImportModal'
+import PurchaseModal from '../../components/PurchaseModal'
 
 export default function SupplierList() {
   const { t } = useTranslation()
@@ -20,7 +21,9 @@ export default function SupplierList() {
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [showAdd, setShowAdd] = useState(false)
-  const [form, setForm] = useState({ name: '', phone: '', address: '', notes: '' })
+  const [showBuy, setShowBuy] = useState(false)
+  const blank = { name: '', phone: '', address: '', nif: '', rc: '', notes: '' }
+  const [form, setForm] = useState(blank)
 
   const { data, isLoading } = useQuery({
     queryKey: ['suppliers', search],
@@ -29,7 +32,7 @@ export default function SupplierList() {
 
   const createMutation = useMutation({
     mutationFn: (d) => api.post('/suppliers', d),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['suppliers'] }); setShowAdd(false); setForm({ name: '', phone: '', address: '', notes: '' }); toast.success(t('finance.suppliers.success_created')) },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['suppliers'] }); setShowAdd(false); setForm(blank); toast.success(t('finance.suppliers.success_created')) },
     onError: (err) => toast.error(err.response?.data?.error || t('finance.suppliers.err_failed'))
   })
 
@@ -48,6 +51,7 @@ export default function SupplierList() {
         <div><h1 className="text-[22px] leading-[30px] font-semibold text-foreground">{t('finance.suppliers.title')}</h1><p className="text-sm text-muted-foreground mt-1">{t('finance.suppliers.subtitle')}</p></div>
         <div className="flex gap-2">
           <ImportButton kind="suppliers" />
+          <Button variant="outline" onClick={() => setShowBuy(true)}><ShoppingBag className="h-4 w-4" /> {t('buy.btn_new')}</Button>
           <Button onClick={() => setShowAdd(true)}><Plus className="h-4 w-4" /> {t('finance.suppliers.btn_add')}</Button>
         </div>
       </div>
@@ -66,9 +70,14 @@ export default function SupplierList() {
           <Input label={t('finance.suppliers.lbl_name')} value={form.name} onChange={e => setForm({...form, name: e.target.value})} required />
           <Input label={t('finance.suppliers.lbl_phone')} value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} icon={Phone} />
           <Input label={t('finance.suppliers.lbl_address')} value={form.address} onChange={e => setForm({...form, address: e.target.value})} />
+          <div className="grid grid-cols-2 gap-4">
+            <Input label={t('invoice.nif_long')} dir="ltr" value={form.nif} onChange={e => setForm({...form, nif: e.target.value})} />
+            <Input label={t('invoice.rc_long')} dir="ltr" value={form.rc} onChange={e => setForm({...form, rc: e.target.value})} />
+          </div>
           <div className="space-y-1.5"><label className="text-sm font-medium text-foreground">{t('finance.suppliers.lbl_notes')}</label><textarea value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="flex min-h-[60px] w-full rounded-sm border border-input bg-popover px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" /></div>
         </div>
       </Modal>
+      <PurchaseModal open={showBuy} onClose={() => setShowBuy(false)} />
     </div>
   )
 }

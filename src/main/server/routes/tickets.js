@@ -3,7 +3,7 @@ import prisma from '../lib/prisma.js'
 import { requireAuth, requirePerm } from '../middleware/auth.js'
 import { can, ownRepairsOnly, MY_REPAIRS } from '../lib/permissions.js'
 import logger from '../lib/logger.js'
-import { generateSaleNumber } from './sales.js'
+import { generateSaleNumber, planMoney, moneyFields, applyDebt, SaleError } from './sales.js'
 import { nextTicketNumber } from '../lib/numbering.js'
 import { rememberDevice } from '../lib/catalog.js'
 import { repairmanShare } from './repairmen.js'
@@ -132,7 +132,7 @@ router.get('/:id', async (req, res) => {
 // POST /api/tickets — create directly (no check-in needed)
 router.post('/', requirePerm('tickets'), async (req, res) => {
   try {
-    const { checkInId, customerId, customerName, customerPhone, deviceBrand, deviceModel, imei, devicePassword, color, condition, issueDesc, diagnosis, partsUsedNotes, finalCost, partsCost, deposit, priority, estimatedDoneAt, warrantyDays } = req.body
+    const { checkInId, customerId, customerName, customerPhone, deviceBrand, deviceModel, imei, devicePassword, color, condition, issueDesc, diagnosis, partsUsedNotes, estimatedCost, finalCost, partsCost, deposit, priority, estimatedDoneAt, warrantyDays } = req.body
 
     if (!deviceBrand || !deviceModel || !issueDesc) {
       return res.status(400).json({ error: 'Device brand, model, and issue description are required' })
@@ -167,7 +167,7 @@ router.post('/', requirePerm('tickets'), async (req, res) => {
           deviceBrand, deviceModel, imei: imei || null,
           devicePassword: devicePassword || null, color: color || null, condition: condition || null,
           issueDesc, diagnosis: diagnosis || null, partsUsedNotes: partsUsedNotes || null,
-          finalCost: finalCost || null, partsCost: partsCost || 0, deposit: deposit || 0,
+          estimatedCost: estimatedCost || null, finalCost: finalCost || null, partsCost: partsCost || 0, deposit: deposit || 0,
           priority: priority || 'NORMAL',
           estimatedDoneAt: estimatedDoneAt ? new Date(estimatedDoneAt) : null,
           warrantyDays: await warrantyFor(tx, warrantyDays),
@@ -227,10 +227,17 @@ router.put('/:id', async (req, res) => {
 
     const current = await prisma.repairTicket.findUnique({ where: { id: req.params.id }, include: { sale: true } })
     if (!current) return res.status(404).json({ error: 'Ticket not found' })
-    // Costs and repairman share are fixed once the repair is invoiced
+    // Once the repair is invoiced the parts cost and the repairman's share are fixed. The price can still be
+    // corrected (Corrections permission): the invoice and the debt follow, with the money rules of PUT /sales/:id
+    let reprice = null
     if (current.sale) {
       delete data.finalCost
       delete data.partsCost
+      const wanted = parseFloat(price(finalCost))
+      if (Number.isFinite(wanted) && wanted >= 0 && wanted !== parseFloat(current.finalCost)) {
+        if (!can(req.user, 'corrections') || ownRepairsOnly(req.user)) return res.status(403).json({ error: 'Insufficient permissions' })
+        reprice = wanted
+      }
     } else {
       Object.assign(data, repairmanFields(req, req.body))
     }
@@ -253,6 +260,14 @@ router.put('/:id', async (req, res) => {
         await tx.repairDeposit.create({ data: { repairTicketId: current.id, amount: depositDelta } })
       }
       if (Object.keys(customer).length) await tx.customer.update({ where: { id: current.customerId }, data: customer })
+      if (reprice !== null) {
+        const sale = await tx.sale.findUnique({ where: { id: current.sale.id }, include: { debtEntry: true } })
+        const plan = planMoney(sale, reprice, 0, sale.customerId)
+        await tx.sale.update({ where: { id: sale.id }, data: { subtotal: reprice, total: reprice, ...moneyFields(sale, plan) } })
+        await tx.saleItem.updateMany({ where: { saleId: sale.id }, data: { unitPrice: reprice, subtotal: reprice } })
+        await applyDebt(tx, sale, plan, reprice, sale.customerId)
+        data.finalCost = reprice
+      }
       return tx.repairTicket.update({
         where: { id: req.params.id },
         data,
@@ -266,6 +281,7 @@ router.put('/:id', async (req, res) => {
     }
     res.json({ ticket })
   } catch (err) {
+    if (err instanceof SaleError) return res.status(400).json({ error: err.message })
     logger.error('Update ticket error:', err)
     res.status(500).json({ error: 'Internal server error' })
   }

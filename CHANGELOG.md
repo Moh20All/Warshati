@@ -14,6 +14,13 @@ Permissions for each account, repairmen who sign in, and an activity log that re
 - **Shop network on the Pro plan:** several PCs on the same data now come with Pro as well as VIP.
 - **Repairmen in the menu:** when the feature is on, Repairmen has its own entry under Settings.
 - **Mobile app:** the same tick boxes for users, and the login for repairmen.
+- **A4 invoices:** every sale, repair and purchase prints on A4 with the shop's logo and legal numbers (NIF, NIS, RC, AI), the client or supplier, and paid in full or what is left to pay. Enter the numbers in Settings, Store.
+- **Buy from a supplier in one window:** pick the supplier or type a new one, pick the items or create a new one, say what you pay now. The rest becomes a debt to the supplier. The A4 invoice follows.
+- **Edit an invoice after the sale:** swap an item, change a price, the discount, the customer. Stock and debt follow. Cash can only go back to the client the same day.
+- **Repair price after delivery:** the price of an invoiced repair can be corrected. The invoice and the debt follow.
+- **Spare part search:** in a repair, type to find a part by name, model, ref or barcode.
+- **Repair sticker 50 x 25:** the problem now fits, on two lines when there is room.
+- **Customers:** edit a customer, with an address and a NIF for the invoice.
 
 ### 🛠️ Fixed
 - Saving a ticket after emptying the estimate box failed. It saves now.

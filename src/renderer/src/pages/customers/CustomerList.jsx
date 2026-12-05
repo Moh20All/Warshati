@@ -21,7 +21,8 @@ export default function Customers() {
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [showAdd, setShowAdd] = useState(false)
-  const [form, setForm] = useState({ name: '', phone: '', email: '', notes: '' })
+  const blank = { name: '', phone: '', email: '', address: '', nif: '', notes: '' }
+  const [form, setForm] = useState(blank)
   const [formLoading, setFormLoading] = useState(false)
 
   const { data, isLoading } = useQuery({
@@ -34,7 +35,7 @@ export default function Customers() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] })
       setShowAdd(false)
-      setForm({ name: '', phone: '', email: '', notes: '' })
+      setForm(blank)
       toast.success(t('customers.created'))
     },
     onError: (err) => toast.error(err.response?.data?.error || t('customers.create_failed'))
@@ -124,6 +125,8 @@ export default function Customers() {
           <Input label={t('customers.modal.name')} value={form.name} onChange={e => setForm({...form, name: e.target.value})} icon={User} required />
           <Input label={t('customers.modal.phone')} value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} icon={Phone} required />
           <Input label={t('customers.modal.email_opt')} type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} icon={Mail} />
+          <Input label={t('invoice.address')} value={form.address} onChange={e => setForm({...form, address: e.target.value})} />
+          <Input label={t('invoice.nif_long')} dir="ltr" value={form.nif} onChange={e => setForm({...form, nif: e.target.value})} />
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-foreground">{t('customers.modal.notes')}</label>
             <textarea

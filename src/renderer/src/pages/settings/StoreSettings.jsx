@@ -26,7 +26,7 @@ export default function StoreSettings() {
   const [printArea, setPrintArea] = useState(localStorage.getItem('warshati_print_area') || '') // '' = 72 mm (80 mm paper) / 48 mm (58 mm)
   const [showDialog, setShowDialog] = useState(localStorage.getItem('warshati_show_print_dialog') === 'true')
   const [testingPrint, setTestingPrint] = useState(false)
-  const [form, setForm] = useState({ name: '', phone: '', address: '', currency: 'DZD', warrantyDays: DEFAULT_WARRANTY_DAYS, drawerFloat: 0 })
+  const [form, setForm] = useState({ name: '', phone: '', address: '', nif: '', nis: '', rc: '', ai: '', currency: 'DZD', warrantyDays: DEFAULT_WARRANTY_DAYS, drawerFloat: 0 })
 
   const { data: store } = useQuery({
     queryKey: ['store'],
@@ -37,7 +37,7 @@ export default function StoreSettings() {
     if (store) {
       setForm({
         name: store.name || '', phone: store.phone || '',
-        address: store.address || '', currency: store.currency || 'DZD',
+        address: store.address || '', nif: store.nif || '', nis: store.nis || '', rc: store.rc || '', ai: store.ai || '', currency: store.currency || 'DZD',
         warrantyDays: store.warrantyDays ?? DEFAULT_WARRANTY_DAYS,
         ...Object.fromEntries(FEATURES.map(k => [k, store[k]])), drawerFloat: store.drawerFloat ?? 0,
         logoPath: store.logoPath || ''
@@ -174,6 +174,14 @@ export default function StoreSettings() {
         <Input label={t('settings.store_name')} value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
         <Input label={t('settings.phone')} value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
         <Input label={t('settings.address')} value={form.address} onChange={e => setForm({...form, address: e.target.value})} />
+
+        {/* Legal numbers: printed in the header of A4 invoices */}
+        <div className="space-y-2">
+          <div><p className="text-sm font-medium text-foreground">{t('invoice.legal_title')}</p><p className="text-xs text-muted-foreground">{t('invoice.legal_hint')}</p></div>
+          <div className="grid grid-cols-2 gap-4">
+            {['nif', 'nis', 'rc', 'ai'].map(k => <Input key={k} label={t(`invoice.${k}_long`)} dir="ltr" value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} />)}
+          </div>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">

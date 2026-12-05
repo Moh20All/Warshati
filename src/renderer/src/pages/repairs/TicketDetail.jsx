@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Save, Printer, Plus, Trash2, MessageCircle, Tag } from 'lucide-react'
+import { ArrowLeft, Save, Printer, Plus, Trash2, MessageCircle, Tag, FileText } from 'lucide-react'
 import { sendWhatsApp } from '../../lib/whatsapp'
 import api from '../../lib/api'
 import { printHeader } from '../../lib/printKit'
@@ -20,6 +20,8 @@ import { repairPhrases } from '../../lib/repairPhrases'
 import { DEFAULT_WARRANTY_DAYS } from '../../lib/warranty'
 import { useHotkeys } from '../../lib/hotkeys'
 import { deliveryReceiptHtml } from '../../lib/receipts'
+import { saleInvoiceHtml } from '../../lib/a4'
+import Combobox from '../../components/ui/Combobox'
 import { code128Svg, ticketBarcode } from '../../lib/barcode'
 import RepairLabelModal from '../../components/RepairLabelModal'
 import { repairmanShare } from '../../lib/repairmen'
@@ -58,7 +60,7 @@ export default function TicketDetail() {
     customerName: '', customerPhone: '', customerId: '',
     deviceCategory: 'PHONE', deviceBrand: '', deviceModel: '', imei: '', devicePassword: '',
     color: '', condition: '', issueDesc: '', diagnosis: '', partsUsedNotes: '',
-    finalCost: '', partsCost: '', deposit: '0', priority: 'NORMAL', estimatedDoneAt: '', warrantyDays: DEFAULT_WARRANTY_DAYS,
+    estimatedCost: '', finalCost: '', partsCost: '', deposit: '0', priority: 'NORMAL', estimatedDoneAt: '', warrantyDays: DEFAULT_WARRANTY_DAYS,
     repairmanId: '', repairmanPay: ''
   })
   // A new ticket starts with the store's default warranty (Settings → Store), unless the user already changed it
@@ -134,9 +136,9 @@ export default function TicketDetail() {
       if (isNew) queryClient.invalidateQueries({ queryKey: ['catalog'] }) // a hand-typed device may have been remembered
       toast.success(isNew ? t('repairs.details.created', { num: res.data.ticket.ticketNumber }) : t('repairs.details.updated'))
       if (isNew) navigate(`/repairs/tickets/${res.data.ticket.id}`, { replace: true })
-      else queryClient.invalidateQueries({ queryKey: ['ticket', id] })
+      else { queryClient.invalidateQueries({ queryKey: ['ticket', id] }); queryClient.invalidateQueries({ queryKey: ['sales'] }); queryClient.invalidateQueries({ queryKey: ['debts'] }) }
     },
-    onError: (err) => toast.error(err.response?.data?.error || 'Failed')
+    onError: (err) => toast.error(err.response?.data?.error === 'GIVE_BACK_OLD' ? t('edit_invoice.err_give_back_old') : err.response?.data?.error || 'Failed')
   })
 
   // Owner: delete a ticket made by mistake (refused once money moved: cancel it instead)
@@ -178,6 +180,7 @@ export default function TicketDetail() {
     setMissingField(missing)
     if (missing) return toast.warning(t(`repairs.details.err_missing_${missing}`))
     const data = { ...form }
+    if (data.estimatedCost) data.estimatedCost = parseFloat(data.estimatedCost)
     if (data.finalCost) data.finalCost = parseFloat(data.finalCost)
     if (data.partsCost) data.partsCost = parseFloat(data.partsCost)
     if (data.deposit) data.deposit = parseFloat(data.deposit)
@@ -244,6 +247,13 @@ export default function TicketDetail() {
   const picked = repairmen.find(r => r.id === form.repairmanId)
   const ruleShare = picked?.payType ? repairmanShare(picked, form.finalCost, form.partsCost) : null
 
+  // A4 invoice of the repair: the sale made at delivery, with its client and what is left to pay
+  const printA4 = async (x) => {
+    try {
+      const { data } = await api.get(`/sales/${x.sale.id}`)
+      print.print(saleInvoiceHtml({ t, dir: i18n.dir(), store, cur, sale: data.sale }), 'invoice')
+    } catch (err) { toast.error(err.response?.data?.error || 'Failed') }
+  }
   const printDelivery = (x) => print.print(deliveryReceiptHtml({ t, dir: i18n.dir(), store, cur, ticket: x }), 'ticket')
 
   useEffect(() => {
@@ -305,6 +315,9 @@ export default function TicketDetail() {
           )}
           {ticket?.status === 'DELIVERED' && (
             <Button variant="outline" onClick={() => printDelivery(ticket)}><Printer className="h-4 w-4" /> {t('repairs.delivery.btn_print')}</Button>
+          )}
+          {ticket?.status === 'DELIVERED' && ticket.sale && can('invoices', 'debts') && (
+            <Button variant="outline" onClick={() => printA4(ticket)}><FileText className="h-4 w-4" /> {t('invoice.btn_a4')}</Button>
           )}
           {can('corrections') && ticket && !ticket.sale && (
             <Button variant="outline" onClick={() => setConfirmDelete(true)} aria-label={t('repairs.details.btn_delete')} title={t('repairs.details.btn_delete')}><Trash2 className="h-4 w-4 text-destructive" /></Button>
@@ -383,12 +396,15 @@ export default function TicketDetail() {
             )}
           {ticket && !ticket.sale && !['DELIVERED', 'CANCELLED'].includes(ticket.status) && (
             <div className="flex items-center gap-2">
-              <select value={partPick.inventoryItemId} onChange={e => setPartPick({ ...partPick, inventoryItemId: e.target.value })} className="flex-1 h-9 rounded-sm border border-input bg-popover px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                <option value="">{t('repairs.details.parts_select')}</option>
-                {(stockItems || []).filter(i => i.quantity > 0 && ['PART', 'ACCESSORY'].includes(i.type)).map(i => (
-                  <option key={i.id} value={i.id}>{i.name}{i.model ? ` (${i.model})` : ''} — {i.quantity} {t('repairs.details.parts_in_stock')}</option>
-                ))}
-              </select>
+              {/* Search by name, model, ref or barcode: only parts and accessories that are in stock */}
+              <div className="flex-1 min-w-0">
+                <Combobox value={partPick.inventoryItemId} rankByPosition placeholder={t('repairs.details.parts_search')} emptyText={t('repairs.details.parts_none')}
+                  onChange={(v) => setPartPick({ ...partPick, inventoryItemId: v || '' })}
+                  options={(stockItems || []).filter(i => i.quantity > 0 && ['PART', 'ACCESSORY'].includes(i.type)).map(i => ({
+                    value: i.id, label: `${i.name}${i.model ? ` (${i.model})` : ''}`, sub: `${i.quantity} ${t('repairs.details.parts_in_stock')}`,
+                    keywords: `${i.sku || ''} ${i.barcode || ''} ${i.brand || ''} ${i.model || ''}`
+                  }))} />
+              </div>
               <input type="number" min="1" value={partPick.quantity} onChange={e => setPartPick({ ...partPick, quantity: e.target.value })} aria-label={t('repairs.details.parts_qty')} className="w-20 h-9 rounded-sm border border-input bg-popover px-2 text-sm" />
               <Button size="sm" onClick={() => addPartMutation.mutate({ inventoryItemId: partPick.inventoryItemId, quantity: parseInt(partPick.quantity) })} disabled={!partPick.inventoryItemId} loading={addPartMutation.isPending}><Plus className="h-3.5 w-3.5" /> {t('repairs.details.parts_add')}</Button>
             </div>
@@ -424,7 +440,8 @@ export default function TicketDetail() {
             placeholder={ruleShare !== null ? t('repairmen.auto_share', { amount: `${ruleShare.toLocaleString()} ${cur}` }) : ''} />
         )}
       </div>
-      <div className="grid grid-cols-2 gap-4 mb-4">
+      <div className="grid grid-cols-3 gap-4 mb-4">
+        <Input label={t('repairs.details.lbl_estimate')} type="number" min="0" value={form.estimatedCost} onChange={e => setForm({...form, estimatedCost: e.target.value})} />
         <Input label={t('repairs.details.lbl_est_date')} type="date" value={form.estimatedDoneAt} onChange={e => setForm({...form, estimatedDoneAt: e.target.value})} />
         <Input label={t('repairs.details.lbl_warranty_days')} type="number" value={form.warrantyDays} disabled={!counter} onChange={e => { warrantyTouched.current = true; setForm({...form, warrantyDays: e.target.value}) }} />
       </div>
