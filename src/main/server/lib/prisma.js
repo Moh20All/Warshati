@@ -322,6 +322,14 @@ async function applyMigrations(prismaDb) {
       await addText('Store', ['nif', 'nis', 'rc', 'ai']);
       await addText('Customer', ['address', 'nif']);
       await addText('Supplier', ['nif', 'rc']);
+      await addText('Store', ['invoicePlace']);
+      const haveStore = (await prismaDb.$queryRawUnsafe(`PRAGMA table_info("Store")`)).map(c => c.name);
+      for (const [name, type] of [['vatRate', 'REAL NOT NULL DEFAULT 0'], ['stampRate', 'REAL NOT NULL DEFAULT 0'], ['stampMin', 'INTEGER NOT NULL DEFAULT 0'], ['stampMax', 'INTEGER NOT NULL DEFAULT 0']]) {
+        if (!haveStore.includes(name)) {
+          logToDisk(`Migrating Store table: adding ${name}`);
+          await prismaDb.$executeRawUnsafe(`ALTER TABLE "Store" ADD COLUMN "${name}" ${type}`);
+        }
+      }
     } catch (err) {
       logToDisk(`Legal numbers migration failed: ${err.message}`);
     }

@@ -81,7 +81,7 @@ export default function PurchaseModal({ open, onClose, supplierId }) {
     })
   }
 
-  const printInvoice = () => print.print(purchaseInvoiceHtml({ t, dir: i18n.dir(), store, cur, order: done }), 'invoice')
+  const printInvoice = () => print.print(purchaseInvoiceHtml({ t, dir: i18n.dir(), lang: i18n.resolvedLanguage || i18n.language, store, cur, order: done }), 'invoice')
   const money = (v) => `${Number(v).toLocaleString()} ${cur}`
 
   if (done) {

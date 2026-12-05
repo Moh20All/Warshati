@@ -123,7 +123,7 @@ export default function InvoiceList() {
   }
 
   // The A4 invoice: shop logo and legal numbers, client, lines, paid in full or what is left to pay
-  const printA4 = (s) => print.print(saleInvoiceHtml({ t, dir: i18n.dir(), store, cur, sale: s }), 'invoice')
+  const printA4 = (s) => print.print(saleInvoiceHtml({ t, dir: i18n.dir(), lang: i18n.resolvedLanguage || i18n.language, store, cur, sale: s }), 'invoice')
 
   const exportRows = (sales || []).map(s => ({
     number: s.saleNumber, date: s.createdAt,

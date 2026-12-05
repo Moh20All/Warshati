@@ -59,6 +59,14 @@ router.put('/', requireAuth, requireRole('OWNER'), async (req, res) => {
         for (const k of ['nif', 'nis', 'rc', 'ai']) {
             if (req.body[k] !== undefined) data[k] = String(req.body[k] || '').trim().slice(0, 40) || null
         }
+        // Optional taxes on A4 invoices (empty or 0 = off)
+        const pct = (v) => Math.min(100, Math.max(0, parseFloat(v) || 0))
+        if (req.body.vatRate !== undefined) data.vatRate = pct(req.body.vatRate)
+        if (req.body.stampRate !== undefined) data.stampRate = pct(req.body.stampRate)
+        for (const k of ['stampMin', 'stampMax']) {
+            if (req.body[k] !== undefined) data[k] = Math.max(0, parseInt(req.body[k]) || 0)
+        }
+        if (req.body.invoicePlace !== undefined) data.invoicePlace = String(req.body.invoicePlace || '').trim().slice(0, 60) || null
         if (req.body.drawerFloat !== undefined) data.drawerFloat = Math.max(0, parseInt(req.body.drawerFloat) || 0)
 
         const updated = await prisma.store.update({

@@ -251,7 +251,7 @@ export default function TicketDetail() {
   const printA4 = async (x) => {
     try {
       const { data } = await api.get(`/sales/${x.sale.id}`)
-      print.print(saleInvoiceHtml({ t, dir: i18n.dir(), store, cur, sale: data.sale }), 'invoice')
+      print.print(saleInvoiceHtml({ t, dir: i18n.dir(), lang: i18n.resolvedLanguage || i18n.language, store, cur, sale: data.sale }), 'invoice')
     } catch (err) { toast.error(err.response?.data?.error || 'Failed') }
   }
   const printDelivery = (x) => print.print(deliveryReceiptHtml({ t, dir: i18n.dir(), store, cur, ticket: x }), 'ticket')

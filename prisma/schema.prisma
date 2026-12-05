@@ -75,6 +75,12 @@ model Store {
   nis          String?
   rc           String?
   ai           String?
+  // Optional taxes shown on A4 invoices. Prices stay what the client pays (VAT is already inside them)
+  vatRate      Float    @default(0) // % (0 = no VAT lines)
+  stampRate    Float    @default(0) // stamp duty, % of the total paid in cash (0 = none)
+  stampMin     Int      @default(0)
+  stampMax     Int      @default(0) // 0 = no ceiling
+  invoicePlace String?  // "Issued in …"
   createdAt    DateTime @default(now())
 
   // Optional features (Settings → Store → Features)

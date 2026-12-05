@@ -1442,7 +1442,7 @@
     "remaining": "Reste à payer",
     "paid_full": "Payé en totalité",
     "notes": "Notes",
-    "signature_store": "Le magasin",
+    "signature_store": "Le magasin : signature et cachet",
     "signature_customer": "Le client",
     "signature_supplier": "Le fournisseur",
     "walk_in": "Client de passage",
@@ -1450,6 +1450,44 @@
     "btn_a4": "Facture A4",
     "legal_title": "Numéros légaux",
     "legal_hint": "Imprimés sur les factures A4. Laissez vide ce que vous n'avez pas.",
+
+    "subtotal_ht": "Sous-total HT",
+
+    "total_ht": "Total HT",
+
+    "vat": "TVA {{rate}}%",
+
+    "total_ttc": "Total TTC",
+
+    "unit_price_ht": "Prix unitaire HT",
+
+    "amount_ht": "Montant HT",
+
+    "stamp": "Droit de timbre",
+
+    "net": "Net à payer",
+
+    "words_intro": "Arrêtée la présente facture à la somme de",
+
+    "payment_method": "Mode de paiement",
+
+    "issued_in": "Fait à {{place}}",
+
+    "tax_title": "Taxes sur les factures A4 (facultatif)",
+
+    "vat_rate": "Taux de TVA (%)",
+
+    "vat_hint": "Laissez vide si vous ne facturez pas la TVA. Vos prix la contiennent déjà : la facture montre seulement la part de TVA dans le total.",
+
+    "stamp_rate": "Droit de timbre (% d'un paiement en espèces)",
+
+    "stamp_min": "Timbre minimum",
+
+    "stamp_max": "Plafond du timbre (0 = aucun)",
+
+    "stamp_hint": "Laissez vide sans droit de timbre. Le timbre s'ajoute à la facture pour les paiements en espèces ; il ne fait pas partie du total de la vente dans l'application.",
+
+    "place": "Lieu d'émission",
 
     "edit": "Modifier",
 

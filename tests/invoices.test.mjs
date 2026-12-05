@@ -14,6 +14,12 @@ try {
   let r = await o('PUT', '/store', { nif: ' 0012345 ', nis: 'N-9', rc: '16/00-1234', ai: '' })
   check('store keeps its legal numbers (trimmed)', r.data.store?.nif, '0012345')
   check('...an empty one is cleared', r.data.store?.ai, null)
+  r = await o('PUT', '/store', { vatRate: '19', stampRate: 1, stampMin: '5', stampMax: 2500, invoicePlace: ' Alger ' })
+  check('VAT and stamp settings are kept', r.data.store?.vatRate === 19 && r.data.store?.stampRate === 1 && r.data.store?.stampMin === 5 && r.data.store?.stampMax === 2500, true)
+  check('...with the place of issue (trimmed)', r.data.store?.invoicePlace, 'Alger')
+  r = await o('PUT', '/store', { vatRate: 500, stampMin: -3, stampRate: '' })
+  check('...a rate above 100 is capped, a negative amount is 0, empty means off', r.data.store?.vatRate === 100 && r.data.store?.stampMin === 0 && r.data.store?.stampRate === 0, true)
+  await o('PUT', '/store', { vatRate: 0 })
   r = await o('POST', '/customers', { name: 'Ali', phone: '0550000001', address: 'Rue 1, Oran', nif: '99887' })
   check('customer has an address and a NIF', r.data.customer?.address === 'Rue 1, Oran' && r.data.customer?.nif === '99887', true)
   const ali = r.data.customer

@@ -2,7 +2,7 @@
 import { importProject, createChecker } from './helpers/setup.mjs'
 
 const { check, finish } = createChecker()
-const { saleInvoiceHtml, purchaseInvoiceHtml } = await importProject('src/renderer/src/lib/a4.js')
+const { saleInvoiceHtml, purchaseInvoiceHtml, stampDuty } = await importProject('src/renderer/src/lib/a4.js')
 const dict = { 'invoice.nif': 'NIF', 'invoice.nis': 'NIS', 'invoice.rc': 'RC', 'invoice.ai': 'AI', 'invoice.paid_full': 'Paid in full', 'invoice.remaining': 'Left to pay', 'invoice.walk_in': 'Walk-in customer' }
 const t = (k, v) => (dict[k] ?? k) + (v ? JSON.stringify(v) : '')
 const base = { t, dir: 'ltr', cur: 'DZD', store: { name: 'Shop <1>', address: 'Rue 1', phone: '0550', nif: '0012345', rc: '16/00-1', nis: '', ai: null, logoPath: 'data:image/png;base64,AAAA' } }
@@ -29,5 +29,22 @@ html = purchaseInvoiceHtml({ ...base, order })
 check('purchase: supplier with NIF and RC', html.includes('Gamma') && html.includes('N77') && html.includes('R77'), true)
 check('purchase: left to pay the supplier', html.includes('Left to pay') && html.includes('6,000'), true)
 check('purchase: paid in full without debt', purchaseInvoiceHtml({ ...base, order: { ...order, supplierDebt: null } }).includes('Paid in full'), true)
+
+// ── Optional VAT and stamp duty (Settings → Store), amount in words ──
+const taxed = { ...base, lang: 'fr', store: { ...base.store, currency: 'DZD', vatRate: 19, stampRate: 1, stampMin: 5, stampMax: 2500, invoicePlace: 'Alger' } }
+const big = { saleNumber: 'INV-9', createdAt: '2026-12-05', subtotal: 130900, discountAmount: 0, tradeInCredit: 0, total: 130900, amountPaid: 130900, status: 'COMPLETED', paymentMethod: 'CASH',
+  customer: { name: 'Amel' }, items: [{ description: 'Printer', quantity: 1, unitPrice: 130900, subtotal: 130900 }] }
+html = saleInvoiceHtml({ ...taxed, sale: big })
+check('VAT on: total without VAT 110 000 and VAT 20 900', html.includes('110,000') && html.includes('20,900') && html.includes('invoice.total_ttc'), true)
+check('...lines are shown without VAT too', (html.match(/110,000/g) || []).length >= 3, true)
+check('...total with VAT stays what was paid', html.includes('130,900'), true)
+check('stamp on a cash payment: 1% = 1 309', html.includes('invoice.stamp') && html.includes('1,309') && html.includes('invoice.net'), true)
+check('amount in words in the page language, stamp included', html.includes('cent trente-deux mille deux cent neuf') || html.includes('cent trente deux mille deux cent neuf'), true)
+check('place of issue is printed', html.includes('invoice.issued_in') && html.includes('Alger'), true)
+check('no stamp when paid by card', saleInvoiceHtml({ ...taxed, sale: { ...big, paymentMethod: 'CARD' } }).includes('invoice.stamp'), false)
+check('no stamp on a debt', saleInvoiceHtml({ ...taxed, sale: { ...big, status: 'CREDIT', debtEntry: { remaining: 100 } } }).includes('invoice.stamp'), false)
+check('no VAT lines without a rate', saleInvoiceHtml({ ...base, sale: big }).includes('invoice.total_ttc'), false)
+check('stamp ceiling and floor', [stampDuty({ stampRate: 1, stampMin: 5, stampMax: 2500 }, 1000000), stampDuty({ stampRate: 1, stampMin: 5, stampMax: 2500 }, 100), stampDuty({ stampRate: 0 }, 5000), stampDuty({ stampRate: 1.5 }, 1000)].join('|'), '2500|5|0|15')
+check('purchase invoices show VAT too', purchaseInvoiceHtml({ ...taxed, order }).includes('invoice.vat'), true)
 
 finish()

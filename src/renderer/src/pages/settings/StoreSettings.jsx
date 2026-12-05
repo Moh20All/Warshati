@@ -26,7 +26,7 @@ export default function StoreSettings() {
   const [printArea, setPrintArea] = useState(localStorage.getItem('warshati_print_area') || '') // '' = 72 mm (80 mm paper) / 48 mm (58 mm)
   const [showDialog, setShowDialog] = useState(localStorage.getItem('warshati_show_print_dialog') === 'true')
   const [testingPrint, setTestingPrint] = useState(false)
-  const [form, setForm] = useState({ name: '', phone: '', address: '', nif: '', nis: '', rc: '', ai: '', currency: 'DZD', warrantyDays: DEFAULT_WARRANTY_DAYS, drawerFloat: 0 })
+  const [form, setForm] = useState({ name: '', phone: '', address: '', nif: '', nis: '', rc: '', ai: '', vatRate: '', stampRate: '', stampMin: '', stampMax: '', invoicePlace: '', currency: 'DZD', warrantyDays: DEFAULT_WARRANTY_DAYS, drawerFloat: 0 })
 
   const { data: store } = useQuery({
     queryKey: ['store'],
@@ -37,7 +37,7 @@ export default function StoreSettings() {
     if (store) {
       setForm({
         name: store.name || '', phone: store.phone || '',
-        address: store.address || '', nif: store.nif || '', nis: store.nis || '', rc: store.rc || '', ai: store.ai || '', currency: store.currency || 'DZD',
+        address: store.address || '', nif: store.nif || '', nis: store.nis || '', rc: store.rc || '', ai: store.ai || '', vatRate: store.vatRate || '', stampRate: store.stampRate || '', stampMin: store.stampMin || '', stampMax: store.stampMax || '', invoicePlace: store.invoicePlace || '', currency: store.currency || 'DZD',
         warrantyDays: store.warrantyDays ?? DEFAULT_WARRANTY_DAYS,
         ...Object.fromEntries(FEATURES.map(k => [k, store[k]])), drawerFloat: store.drawerFloat ?? 0,
         logoPath: store.logoPath || ''
@@ -181,6 +181,21 @@ export default function StoreSettings() {
           <div className="grid grid-cols-2 gap-4">
             {['nif', 'nis', 'rc', 'ai'].map(k => <Input key={k} label={t(`invoice.${k}_long`)} dir="ltr" value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} />)}
           </div>
+        </div>
+
+        {/* Optional taxes on A4 invoices: empty = off */}
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">{t('invoice.tax_title')}</p>
+          <div className="grid grid-cols-2 gap-4">
+            <Input label={t('invoice.place')} value={form.invoicePlace} onChange={e => setForm({ ...form, invoicePlace: e.target.value })} />
+            <div className="space-y-1"><Input label={t('invoice.vat_rate')} type="number" min="0" max="100" step="any" dir="ltr" value={form.vatRate} onChange={e => setForm({ ...form, vatRate: e.target.value })} /><p className="text-xs text-muted-foreground">{t('invoice.vat_hint')}</p></div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <Input label={t('invoice.stamp_rate')} type="number" min="0" max="100" step="any" dir="ltr" value={form.stampRate} onChange={e => setForm({ ...form, stampRate: e.target.value })} />
+            <Input label={t('invoice.stamp_min')} type="number" min="0" dir="ltr" value={form.stampMin} onChange={e => setForm({ ...form, stampMin: e.target.value })} />
+            <Input label={t('invoice.stamp_max')} type="number" min="0" dir="ltr" value={form.stampMax} onChange={e => setForm({ ...form, stampMax: e.target.value })} />
+          </div>
+          <p className="text-xs text-muted-foreground">{t('invoice.stamp_hint')}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">

@@ -96,7 +96,7 @@ export default function SupplierDetail() {
     { key: 'items', label: t('finance.suppliers.col_items'), render: (v) => v?.length || 0 },
     { key: 'orderedAt', label: t('finance.suppliers.col_date'), render: (v) => new Date(v).toLocaleDateString() },
     { key: 'actions', label: '', className: 'text-right', render: (_, r) => (
-      <button onClick={(e) => { e.stopPropagation(); print.print(purchaseInvoiceHtml({ t, dir: i18n.dir(), store, cur, order: r, supplier }), 'invoice') }} title={t('invoice.btn_a4')} aria-label={t('invoice.btn_a4')} className="p-1.5 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"><Printer className="h-3.5 w-3.5" /></button>
+      <button onClick={(e) => { e.stopPropagation(); print.print(purchaseInvoiceHtml({ t, dir: i18n.dir(), lang: i18n.resolvedLanguage || i18n.language, store, cur, order: r, supplier }), 'invoice') }} title={t('invoice.btn_a4')} aria-label={t('invoice.btn_a4')} className="p-1.5 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"><Printer className="h-3.5 w-3.5" /></button>
     ) }
   ]
 

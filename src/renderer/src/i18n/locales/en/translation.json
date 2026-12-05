@@ -1442,7 +1442,7 @@
     "remaining": "Left to pay",
     "paid_full": "Paid in full",
     "notes": "Notes",
-    "signature_store": "The shop",
+    "signature_store": "The shop: signature and stamp",
     "signature_customer": "The customer",
     "signature_supplier": "The supplier",
     "walk_in": "Walk-in customer",
@@ -1450,6 +1450,44 @@
     "btn_a4": "A4 invoice",
     "legal_title": "Legal numbers",
     "legal_hint": "Printed on A4 invoices. Leave empty what you do not have.",
+
+    "subtotal_ht": "Subtotal excl. VAT",
+
+    "total_ht": "Total excl. VAT",
+
+    "vat": "VAT {{rate}}%",
+
+    "total_ttc": "Total incl. VAT",
+
+    "unit_price_ht": "Unit price excl. VAT",
+
+    "amount_ht": "Amount excl. VAT",
+
+    "stamp": "Stamp duty",
+
+    "net": "Net to pay",
+
+    "words_intro": "This invoice is closed at the sum of",
+
+    "payment_method": "Payment method",
+
+    "issued_in": "Issued in {{place}}",
+
+    "tax_title": "Taxes on A4 invoices (optional)",
+
+    "vat_rate": "VAT rate (%)",
+
+    "vat_hint": "Leave empty if you do not charge VAT. Your prices already include it: the invoice only shows how much of the total is VAT.",
+
+    "stamp_rate": "Stamp duty (% of a cash payment)",
+
+    "stamp_min": "Stamp minimum",
+
+    "stamp_max": "Stamp ceiling (0 = none)",
+
+    "stamp_hint": "Leave empty for no stamp duty. The stamp is added to the invoice for cash payments; it is not part of the sale total in the app.",
+
+    "place": "Place of issue",
 
     "edit": "Edit",
 
