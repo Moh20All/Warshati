@@ -41,7 +41,7 @@ router.get('/:id', async (req, res) => {
     const supplier = await prisma.supplier.findUnique({
       where: { id: req.params.id },
       include: {
-        purchaseOrders: { orderBy: { orderedAt: 'desc' }, include: { items: { include: { inventoryItem: true } } } },
+        purchaseOrders: { orderBy: { orderedAt: 'desc' }, include: { supplierDebt: true, items: { include: { inventoryItem: true } } } },
         supplierDebts: { orderBy: { createdAt: 'desc' }, include: { payments: true, purchaseOrder: true } }
       }
     })
@@ -56,9 +56,9 @@ router.get('/:id', async (req, res) => {
 // POST /api/suppliers
 router.post('/', async (req, res) => {
   try {
-    const { name, phone, address, notes } = req.body
+    const { name, phone, address, notes, nif, rc } = req.body
     if (!name) return res.status(400).json({ error: 'Name is required' })
-    const supplier = await prisma.supplier.create({ data: { name, phone: phone || null, address: address || null, notes: notes || null } })
+    const supplier = await prisma.supplier.create({ data: { name, phone: phone || null, address: address || null, notes: notes || null, nif: nif || null, rc: rc || null } })
     res.status(201).json({ supplier })
   } catch (err) {
     res.status(500).json({ error: 'Internal server error' })
@@ -68,7 +68,7 @@ router.post('/', async (req, res) => {
 // PUT /api/suppliers/:id
 router.put('/:id', async (req, res) => {
   try {
-    const { name, phone, address, notes } = req.body
+    const { name, phone, address, notes, nif, rc } = req.body
     const data = {}
     if (name !== undefined) {
       if (!name.trim()) return res.status(400).json({ error: 'Name is required' })
@@ -77,6 +77,8 @@ router.put('/:id', async (req, res) => {
     if (phone !== undefined) data.phone = phone || null
     if (address !== undefined) data.address = address || null
     if (notes !== undefined) data.notes = notes || null
+    if (nif !== undefined) data.nif = nif || null
+    if (rc !== undefined) data.rc = rc || null
     const supplier = await prisma.supplier.update({ where: { id: req.params.id }, data })
     res.json({ supplier })
   } catch (err) {

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import prisma from '../lib/prisma.js'
-import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole, requirePerm } from '../middleware/auth.js'
 import logger from '../lib/logger.js'
 import fs from 'fs'
 import path from 'path'
@@ -15,8 +15,8 @@ const toClient = (d) => ({
   specs: JSON.parse(d.specs || '{}'), imageFile: d.imageFile, isCustom: d.isCustom
 })
 
-// GET /api/catalog?category=PHONE — every device of a category (the picker filters locally)
-router.get('/', async (req, res) => {
+// GET /api/catalog?category=PHONE — every device of a category (Devices tab or DevicePicker in forms)
+router.get('/', requirePerm('devices', 'checkins', 'tickets', 'inventory', 'inventory_edit', 'tradeins'), async (req, res) => {
   try {
     const { category } = req.query
     if (!CATEGORIES.includes(category)) return res.status(400).json({ error: 'Unknown category' })
@@ -77,7 +77,7 @@ router.delete('/images', requireRole('OWNER'), async (_req, res) => {
 // ── Accessories ──
 
 // GET /api/catalog/accessories — the whole list (the pickers filter locally)
-router.get('/accessories', async (_req, res) => {
+router.get('/accessories', requirePerm('inventory', 'inventory_edit'), async (_req, res) => {
   try {
     const accessories = await prisma.accessoryCatalog.findMany({
       orderBy: [{ category: 'asc' }, { name: 'asc' }],

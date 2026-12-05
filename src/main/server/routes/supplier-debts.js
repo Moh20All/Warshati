@@ -30,35 +30,37 @@ router.get('/', async (req, res) => {
 router.post('/:id/payment', async (req, res) => {
   try {
     const { amount, notes } = req.body
-    if (!amount || amount <= 0) return res.status(400).json({ error: 'Amount must be positive' })
-    const debt = await prisma.supplierDebt.findUnique({ where: { id: req.params.id } })
-    if (!debt) return res.status(404).json({ error: 'Debt not found' })
-    if (debt.status === 'SETTLED') return res.status(400).json({ error: 'This debt is already settled' })
-    if (parseFloat(amount) > parseFloat(debt.remaining)) {
-      return res.status(400).json({ error: `Amount exceeds the remaining balance (${parseFloat(debt.remaining)})` })
-    }
+    const paid = parseFloat(amount)
+    if (!Number.isFinite(paid) || paid <= 0) return res.status(400).json({ error: 'Amount must be positive' })
 
-    const newPaidAmount = parseFloat(debt.paidAmount) + parseFloat(amount)
-    const newRemaining = parseFloat(debt.totalAmount) - newPaidAmount
-    const newStatus = newRemaining <= 0 ? 'SETTLED' : 'PARTIAL'
+    const updated = await prisma.$transaction(async (tx) => {
+      const debt = await tx.supplierDebt.findUnique({ where: { id: req.params.id } })
+      if (!debt) throw Object.assign(new DebtError('Debt not found'), { status: 404 })
+      if (debt.status === 'SETTLED') throw new DebtError('This debt is already settled')
+      if (paid > parseFloat(debt.remaining)) {
+        throw new DebtError(`Amount exceeds the remaining balance (${parseFloat(debt.remaining)})`)
+      }
 
-    // Payment, purchase-order status and balance are saved together or not at all
-    const [, , updated] = await prisma.$transaction([
-      prisma.supplierDebtPayment.create({
-        data: { supplierDebtId: debt.id, amount: parseFloat(amount), notes: notes || null }
-      }),
-      prisma.purchaseOrder.update({
+      const newPaidAmount = parseFloat(debt.paidAmount) + paid
+      const newRemaining = parseFloat(debt.totalAmount) - newPaidAmount
+      const newStatus = newRemaining <= 0 ? 'SETTLED' : 'PARTIAL'
+
+      await tx.supplierDebtPayment.create({
+        data: { supplierDebtId: debt.id, amount: paid, notes: notes || null }
+      })
+      await tx.purchaseOrder.update({
         where: { id: debt.purchaseOrderId },
         data: { paidAmount: newPaidAmount, paymentStatus: newStatus === 'SETTLED' ? 'PAID' : 'PARTIAL' }
-      }),
-      prisma.supplierDebt.update({
+      })
+      return tx.supplierDebt.update({
         where: { id: debt.id },
         data: { paidAmount: newPaidAmount, remaining: Math.max(0, newRemaining), status: newStatus },
         include: { supplier: true, payments: true, purchaseOrder: true }
       })
-    ])
+    })
     res.json({ debt: updated })
   } catch (err) {
+    if (err instanceof DebtError) return res.status(err.status || 400).json({ error: err.message })
     logger.error('Supplier payment error:', err)
     res.status(500).json({ error: 'Internal server error' })
   }

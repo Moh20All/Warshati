@@ -7,7 +7,7 @@ import { rememberDevice } from '../lib/catalog.js'
 
 const router = Router()
 router.use(requireAuth)
-router.use(requirePerm('repairs'))
+router.use(requirePerm('checkins'))
 
 // Generate CI number: CI-YYYY-NNNN (pass the transaction client when inside one)
 async function generateCINumber(db = prisma) {

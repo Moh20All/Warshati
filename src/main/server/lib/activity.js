@@ -54,7 +54,7 @@ const WRITES = {
 const DETAILED = [
   'ticket_delete', 'ticket_cancel', 'ticket_price',
   'inventory_delete', 'inventory_price', 'inventory_quantity',
-  'payment_cancel', 'sale_refund', 'sale_discount',
+  'payment_cancel', 'sale_refund', 'sale_discount', 'sale_edit',
   'supplier_delete', 'expense_delete', 'import_run'
 ]
 

@@ -1,14 +1,14 @@
 import { Router } from 'express'
 import prisma from '../lib/prisma.js'
 import { requireAuth, requirePerm } from '../middleware/auth.js'
+import { can, ownRepairsOnly, MY_REPAIRS } from '../lib/permissions.js'
 import logger from '../lib/logger.js'
 
 const router = Router()
 router.use(requireAuth)
-router.use(requirePerm('customers', 'repairs', 'sales', 'debts', 'tradeins'))
 
-// GET /api/customers — list with search
-router.get('/', async (req, res) => {
+// GET /api/customers — list with search (also used by Debt Ledger picker)
+router.get('/', requirePerm('customers', 'debts'), async (req, res) => {
   try {
     const { search } = req.query
     const where = {}
@@ -19,19 +19,24 @@ router.get('/', async (req, res) => {
         { email: { contains: search } }
       ]
     }
+    const full = can(req.user, 'customers')
     const customers = await prisma.customer.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      include: {
-        _count: {
-          select: {
-            repairTickets: true,
-            sales: true,
-            debtLedger: { where: { status: { not: 'SETTLED' } } },
-            tradeIns: true
+      ...(full
+        ? {
+            include: {
+              _count: {
+                select: {
+                  ...(can(req.user, 'tickets', MY_REPAIRS) ? { repairTickets: ownRepairsOnly(req.user) ? { where: { repairmanId: req.user.repairmanId } } : true } : {}),
+                  ...(can(req.user, 'invoices') ? { sales: true } : {}),
+                  ...(can(req.user, 'debts') ? { debtLedger: { where: { status: { not: 'SETTLED' } } } } : {}),
+                  ...(can(req.user, 'tradeins') ? { tradeIns: true } : {})
+                }
+              }
+            }
           }
-        }
-      }
+        : { select: { id: true, name: true, phone: true } })
     })
     res.json({ customers })
   } catch (err) {
@@ -40,16 +45,32 @@ router.get('/', async (req, res) => {
   }
 })
 
-// GET /api/customers/:id — single customer with all relations
-router.get('/:id', async (req, res) => {
+// GET /api/customers/:id — single customer with only the relations this user's tabs allow
+router.get('/:id', requirePerm('customers'), async (req, res) => {
   try {
+    const seeTickets = can(req.user, 'tickets', MY_REPAIRS)
+    const seeInvoices = can(req.user, 'invoices')
+    const seeDebts = can(req.user, 'debts')
+    const seeTradeIns = can(req.user, 'tradeins')
+
     const customer = await prisma.customer.findUnique({
       where: { id: req.params.id },
       include: {
-        repairTickets: { orderBy: { receivedAt: 'desc' } },
-        sales: { orderBy: { createdAt: 'desc' }, include: { items: { include: { inventoryItem: true } } } },
-        debtLedger: { orderBy: { createdAt: 'desc' }, include: { payments: true } },
-        tradeIns: { orderBy: { createdAt: 'desc' } }
+        ...(seeTickets ? {
+          repairTickets: {
+            ...(ownRepairsOnly(req.user) ? { where: { repairmanId: req.user.repairmanId } } : {}),
+            orderBy: { receivedAt: 'desc' }
+          }
+        } : {}),
+        ...(seeInvoices ? {
+          sales: { orderBy: { createdAt: 'desc' }, include: { items: { include: { inventoryItem: true } } } }
+        } : {}),
+        ...(seeDebts ? {
+          debtLedger: { orderBy: { createdAt: 'desc' }, include: { payments: true } }
+        } : {}),
+        ...(seeTradeIns ? {
+          tradeIns: { orderBy: { createdAt: 'desc' } }
+        } : {})
       }
     })
     if (!customer) return res.status(404).json({ error: 'Customer not found' })
@@ -60,11 +81,12 @@ router.get('/:id', async (req, res) => {
   }
 })
 
-// GET /api/customers/lookup/:phone — quick phone lookup
-router.get('/lookup/:phone', async (req, res) => {
+// GET /api/customers/lookup/:phone — quick phone lookup (POS, forms)
+router.get('/lookup/:phone', requirePerm('customers', 'pos', 'tickets', 'checkins', 'tradeins', 'debts'), async (req, res) => {
   try {
     const customer = await prisma.customer.findFirst({
-      where: { phone: req.params.phone }
+      where: { phone: req.params.phone },
+      select: { id: true, name: true, phone: true }
     })
     res.json({ customer: customer || null })
   } catch (err) {
@@ -74,21 +96,22 @@ router.get('/lookup/:phone', async (req, res) => {
 })
 
 // POST /api/customers
-router.post('/', async (req, res) => {
+router.post('/', requirePerm('customers', 'pos', 'tickets', 'checkins', 'tradeins'), async (req, res) => {
   try {
-    const { name, phone, email, notes } = req.body
+    const { name, phone, email, notes, address, nif } = req.body
     if (!name) {
       return res.status(400).json({ error: 'Name is required' })
     }
+    const cleanPhone = String(phone || '').trim() || null
     // If phone provided, check for duplicates
-    if (phone) {
-      const existing = await prisma.customer.findFirst({ where: { phone } })
+    if (cleanPhone) {
+      const existing = await prisma.customer.findFirst({ where: { phone: cleanPhone } })
       if (existing) {
         return res.status(400).json({ error: 'Phone number already exists' })
       }
     }
     const customer = await prisma.customer.create({
-      data: { name, phone: phone || null, email: email || null, notes: notes || null }
+      data: { name, phone: cleanPhone, email: email || null, notes: notes || null, address: address || null, nif: nif || null }
     })
     res.status(201).json({ customer })
   } catch (err) {
@@ -98,14 +121,23 @@ router.post('/', async (req, res) => {
 })
 
 // PUT /api/customers/:id
-router.put('/:id', async (req, res) => {
+router.put('/:id', requirePerm('customers'), async (req, res) => {
   try {
-    const { name, phone, email, notes } = req.body
+    const { name, phone, email, notes, address, nif } = req.body
     const data = {}
     if (name !== undefined) data.name = name
-    if (phone !== undefined) data.phone = phone
-    if (email !== undefined) data.email = email
-    if (notes !== undefined) data.notes = notes
+    if (phone !== undefined) {
+      const cleanPhone = String(phone || '').trim() || null
+      if (cleanPhone) {
+        const existing = await prisma.customer.findFirst({ where: { phone: cleanPhone, id: { not: req.params.id } } })
+        if (existing) return res.status(400).json({ error: 'Phone number already exists' })
+      }
+      data.phone = cleanPhone
+    }
+    if (email !== undefined) data.email = email || null
+    if (notes !== undefined) data.notes = notes || null
+    if (address !== undefined) data.address = address || null
+    if (nif !== undefined) data.nif = nif || null
 
     const customer = await prisma.customer.update({
       where: { id: req.params.id },
@@ -119,7 +151,7 @@ router.put('/:id', async (req, res) => {
 })
 
 // DELETE /api/customers/:id
-router.delete('/:id', requirePerm('corrections'), async (req, res) => {
+router.delete('/:id', requirePerm('customers'), requirePerm('corrections'), async (req, res) => {
   try {
     await prisma.customer.delete({ where: { id: req.params.id } })
     res.json({ success: true })

@@ -2,6 +2,7 @@ import { Router } from 'express'
 import crypto from 'crypto'
 import prisma from '../lib/prisma.js'
 import { requireAuth, requirePerm } from '../middleware/auth.js'
+import { can, MY_REPAIRS } from '../lib/permissions.js'
 import logger from '../lib/logger.js'
 import { rememberDevice } from '../lib/catalog.js'
 import { nextItemRef } from '../lib/numbering.js'
@@ -9,7 +10,14 @@ import { audit } from '../lib/activity.js'
 
 const router = Router()
 router.use(requireAuth)
-router.use(requirePerm('inventory', 'inventory_edit', 'sales', 'repairs', 'my_repairs', 'tradeins'))
+router.use(requirePerm('inventory', 'inventory_edit', 'pos', 'tickets', MY_REPAIRS, 'tradeins', 'suppliers'))
+
+// Hide cost price (buyPrice) unless the user can edit stock, see profit, or manage suppliers (PO unit cost)
+const sanitizeItem = (user, item) => {
+  if (!item || can(user, 'inventory_edit', 'profit', 'suppliers')) return item
+  const { buyPrice: _bp, ...rest } = item
+  return rest
+}
 
 // Phones in stock are catalog phones; parts/accessories only when the form says which device they fit
 const deviceCategoryFor = (type, given) => (type === 'PHONE_NEW' || type === 'PHONE_USED' ? 'PHONE' : given)
@@ -40,7 +48,7 @@ router.get('/', async (req, res) => {
       ? items.filter(i => i.quantity <= i.lowStockAt)
       : items
 
-    res.json({ items: result })
+    res.json({ items: result.map(i => sanitizeItem(req.user, i)) })
   } catch (err) {
     logger.error('List inventory error:', err)
     res.status(500).json({ error: 'Internal server error' })
@@ -48,7 +56,7 @@ router.get('/', async (req, res) => {
 })
 
 // GET /api/inventory/low-stock-count
-router.get('/low-stock-count', async (_req, res) => {
+router.get('/low-stock-count', requirePerm('inventory', 'inventory_edit'), async (_req, res) => {
   try {
     const items = await prisma.inventoryItem.findMany({
       where: { isActive: true },
@@ -66,7 +74,7 @@ router.get('/:id', async (req, res) => {
   try {
     const item = await prisma.inventoryItem.findUnique({ where: { id: req.params.id } })
     if (!item) return res.status(404).json({ error: 'Item not found' })
-    res.json({ item })
+    res.json({ item: sanitizeItem(req.user, item) })
   } catch (err) {
     res.status(500).json({ error: 'Internal server error' })
   }
@@ -84,7 +92,7 @@ router.get('/barcode/:code', async (req, res) => {
         isActive: true
       }
     })
-    res.json({ item: item || null })
+    res.json({ item: sanitizeItem(req.user, item || null) })
   } catch (err) {
     res.status(500).json({ error: 'Internal server error' })
   }

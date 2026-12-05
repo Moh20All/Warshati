@@ -19,7 +19,7 @@ const sale = (s) => ({ ...s, itemsCount: s._count.items, _count: undefined })
 router.get('/', async (req, res) => {
   try {
     const { start, end } = dayRange()
-    const see = { tickets: can(req.user, 'repairs', MY_REPAIRS), sales: can(req.user, 'sales'), debts: can(req.user, 'debts'), stock: can(req.user, 'inventory', 'inventory_edit') }
+    const see = { tickets: can(req.user, 'tickets', MY_REPAIRS), sales: can(req.user, 'pos', 'invoices'), debts: can(req.user, 'debts'), stock: can(req.user, 'inventory', 'inventory_edit') }
     const own = ownRepairsOnly(req.user) ? { repairmanId: req.user.repairmanId } : {}
     const none = Promise.resolve(null)
     const [active, ready, urgent, recentTickets, activeTickets, todaySales, recentSales, openDebts, stock] = await Promise.all([

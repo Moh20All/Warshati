@@ -308,6 +308,24 @@ async function applyMigrations(prismaDb) {
       logToDisk(`Permissions migration failed: ${err.message}`);
     }
 
+    // v1.9: legal numbers and addresses printed on A4 invoices (own try/catch)
+    try {
+      const addText = async (table, names) => {
+        const have = (await prismaDb.$queryRawUnsafe(`PRAGMA table_info("${table}")`)).map(c => c.name);
+        for (const name of names) {
+          if (!have.includes(name)) {
+            logToDisk(`Migrating ${table} table: adding ${name}`);
+            await prismaDb.$executeRawUnsafe(`ALTER TABLE "${table}" ADD COLUMN "${name}" TEXT`);
+          }
+        }
+      };
+      await addText('Store', ['nif', 'nis', 'rc', 'ai']);
+      await addText('Customer', ['address', 'nif']);
+      await addText('Supplier', ['nif', 'rc']);
+    } catch (err) {
+      logToDisk(`Legal numbers migration failed: ${err.message}`);
+    }
+
     // Every stock item has a ref (typed, or REF-xxxx) so items without a barcode can be found too
     try {
       const filled = await fillMissingRefs(prismaDb);

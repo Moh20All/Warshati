@@ -99,7 +99,7 @@ async function save(req, id) {
 
 // GET /api/repairmen — names only (to give a ticket to someone); with the Repairmen permission also pay,
 // balance and each one's login
-router.get('/', requirePerm('repairs', MY_REPAIRS, 'repairmen'), async (req, res) => {
+router.get('/', requirePerm('tickets', MY_REPAIRS, 'repairmen'), async (req, res) => {
   try {
     const list = await prisma.repairman.findMany({ orderBy: { name: 'asc' }, include: { account: true } })
     if (!can(req.user, 'repairmen')) return res.json({ repairmen: list.filter(r => r.isActive).map(r => ({ id: r.id, name: r.name, isActive: true })) })

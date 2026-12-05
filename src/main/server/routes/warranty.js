@@ -6,7 +6,38 @@ import { generateTicketNumber, warrantyFor } from './tickets.js'
 
 const router = Router()
 router.use(requireAuth)
-router.use(requirePerm('repairs'))
+router.use(requirePerm('warranty'))
+
+// GET /api/warranty/tickets?search= — search delivered tickets for filing a warranty claim
+// (Returns only the fields needed for warranty lookup, without exposing Tickets tab details)
+router.get('/tickets', async (req, res) => {
+  try {
+    const search = String(req.query.search || '').trim()
+    if (!search) return res.json({ tickets: [] })
+    const tickets = await prisma.repairTicket.findMany({
+      where: {
+        status: 'DELIVERED',
+        OR: [
+          { ticketNumber: { contains: search } },
+          { imei: { contains: search } },
+          { customer: { name: { contains: search } } },
+          { customer: { phone: { contains: search } } }
+        ]
+      },
+      select: {
+        id: true, ticketNumber: true, status: true, deviceBrand: true, deviceModel: true,
+        warrantyDays: true, deliveredAt: true, updatedAt: true,
+        customer: { select: { id: true, name: true, phone: true } }
+      },
+      orderBy: { deliveredAt: 'desc' },
+      take: 20
+    })
+    res.json({ tickets })
+  } catch (err) {
+    logger.error('Warranty ticket search error:', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
 
 // GET /api/warranty — list all claims
 router.get('/', async (req, res) => {
@@ -64,7 +95,7 @@ router.post('/', async (req, res) => {
 })
 
 // POST /api/warranty/:id/new-ticket — create a follow-up repair ticket from claim
-router.post('/:id/new-ticket', async (req, res) => {
+router.post('/:id/new-ticket', requirePerm('tickets'), async (req, res) => {
   try {
     const claim = await prisma.warrantyClaim.findUnique({
       where: { id: req.params.id },

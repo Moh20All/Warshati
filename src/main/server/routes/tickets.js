@@ -11,8 +11,8 @@ import { audit } from '../lib/activity.js'
 
 const router = Router()
 router.use(requireAuth)
-// The Repairs permission opens every ticket. A repairman's login without it works on the repairs given to him.
-router.use(requirePerm('repairs', MY_REPAIRS))
+// The Tickets permission opens every ticket. A repairman's login without it works on the repairs given to him.
+router.use(requirePerm('tickets', MY_REPAIRS))
 
 /** Extra filter for the lists: a repairman sees his own repairs */
 const mine = (req) => (ownRepairsOnly(req.user) ? { repairmanId: req.user.repairmanId } : {})
@@ -130,7 +130,7 @@ router.get('/:id', async (req, res) => {
 })
 
 // POST /api/tickets — create directly (no check-in needed)
-router.post('/', requirePerm('repairs'), async (req, res) => {
+router.post('/', requirePerm('tickets'), async (req, res) => {
   try {
     const { checkInId, customerId, customerName, customerPhone, deviceBrand, deviceModel, imei, devicePassword, color, condition, issueDesc, diagnosis, partsUsedNotes, finalCost, partsCost, deposit, priority, estimatedDoneAt, warrantyDays } = req.body
 
@@ -227,8 +227,13 @@ router.put('/:id', async (req, res) => {
 
     const current = await prisma.repairTicket.findUnique({ where: { id: req.params.id }, include: { sale: true } })
     if (!current) return res.status(404).json({ error: 'Ticket not found' })
-    // The repairman and his share are fixed once the repair is invoiced (his share is in its cost)
-    if (!current.sale) Object.assign(data, repairmanFields(req, req.body))
+    // Costs and repairman share are fixed once the repair is invoiced
+    if (current.sale) {
+      delete data.finalCost
+      delete data.partsCost
+    } else {
+      Object.assign(data, repairmanFields(req, req.body))
+    }
 
     // A deposit change is real cash in (or refunded, if lowered) today
     const depositDelta = deposit !== undefined ? (parseFloat(deposit) || 0) - parseFloat(current.deposit || 0) : 0
@@ -268,7 +273,7 @@ router.put('/:id', async (req, res) => {
 
 // DELETE /api/tickets/:id — (Corrections permission) for a ticket made by mistake: its parts go back to stock.
 // Not once money moved (invoice or deposit): those stay in the books, cancel the ticket instead.
-router.delete('/:id', requirePerm('corrections'), async (req, res) => {
+router.delete('/:id', requirePerm('tickets'), requirePerm('corrections'), async (req, res) => {
   try {
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: req.params.id },

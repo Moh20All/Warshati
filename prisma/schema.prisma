@@ -71,6 +71,10 @@ model Store {
   currency     String   @default("DZD")
   warrantyDays Int      @default(5)
   logoPath     String?
+  nif          String?  // legal numbers printed on A4 invoices (tax id, statistical id, trade register, tax article)
+  nis          String?
+  rc           String?
+  ai           String?
   createdAt    DateTime @default(now())
 
   // Optional features (Settings → Store → Features)
@@ -157,6 +161,8 @@ model Customer {
   name      String
   phone     String?
   email     String?
+  address   String?
+  nif       String?
   notes     String?
   createdAt DateTime @default(now())
 
@@ -230,6 +236,8 @@ model Supplier {
   name      String
   phone     String?
   address   String?
+  nif       String?
+  rc        String?
   notes     String?
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())

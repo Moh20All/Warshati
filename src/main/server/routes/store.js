@@ -55,6 +55,10 @@ router.put('/', requireAuth, requireRole('OWNER'), async (req, res) => {
         for (const k of ['featCheckIn', 'featDeliveryReceipt', 'featQuickCash', 'featDrawerFloat', 'featRepairmen']) {
             if (req.body[k] !== undefined) data[k] = !!req.body[k]
         }
+        // Legal numbers printed on A4 invoices
+        for (const k of ['nif', 'nis', 'rc', 'ai']) {
+            if (req.body[k] !== undefined) data[k] = String(req.body[k] || '').trim().slice(0, 40) || null
+        }
         if (req.body.drawerFloat !== undefined) data.drawerFloat = Math.max(0, parseInt(req.body.drawerFloat) || 0)
 
         const updated = await prisma.store.update({

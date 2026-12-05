@@ -1,11 +1,18 @@
 import { Router } from 'express'
 import prisma from '../lib/prisma.js'
 import { requireAuth, requirePerm } from '../middleware/auth.js'
+import { can } from '../lib/permissions.js'
 import logger from '../lib/logger.js'
 import { audit } from '../lib/activity.js'
 
 const router = Router()
 router.use(requireAuth)
+
+// Only include full invoice/ticket details when the user has access to those tabs; otherwise return just the reference number
+const refIncludes = (user) => ({
+  sale: can(user, 'invoices') ? true : { select: { id: true, saleNumber: true } },
+  repairTicket: can(user, 'tickets') ? true : { select: { id: true, ticketNumber: true } }
+})
 
 // GET /api/debts — list all open debts
 router.get('/', requirePerm('debts'), async (req, res) => {
@@ -23,7 +30,7 @@ router.get('/', requirePerm('debts'), async (req, res) => {
     }
     const debts = await prisma.debtEntry.findMany({
       where,
-      include: { customer: true, sale: true, repairTicket: true, payments: { orderBy: { paidAt: 'desc' } } },
+      include: { customer: true, ...refIncludes(req.user), payments: { orderBy: { paidAt: 'desc' } } },
       orderBy: { createdAt: 'desc' }
     })
     res.json({ debts })
@@ -34,11 +41,11 @@ router.get('/', requirePerm('debts'), async (req, res) => {
 })
 
 // GET /api/debts/customer/:customerId
-router.get('/customer/:customerId', requirePerm('debts', 'customers', 'sales'), async (req, res) => {
+router.get('/customer/:customerId', requirePerm('debts'), async (req, res) => {
   try {
     const debts = await prisma.debtEntry.findMany({
       where: { customerId: req.params.customerId },
-      include: { sale: true, repairTicket: true, payments: { orderBy: { paidAt: 'desc' } } },
+      include: { ...refIncludes(req.user), payments: { orderBy: { paidAt: 'desc' } } },
       orderBy: { createdAt: 'desc' }
     })
     res.json({ debts })
@@ -51,29 +58,29 @@ router.get('/customer/:customerId', requirePerm('debts', 'customers', 'sales'), 
 router.post('/:id/payment', requirePerm('debts'), async (req, res) => {
   try {
     const { amount, notes } = req.body
-    if (!amount || amount <= 0) return res.status(400).json({ error: 'Amount must be positive' })
+    const paid = parseFloat(amount)
+    if (!Number.isFinite(paid) || paid <= 0) return res.status(400).json({ error: 'Amount must be positive' })
 
-    const debt = await prisma.debtEntry.findUnique({ where: { id: req.params.id } })
-    if (!debt) return res.status(404).json({ error: 'Debt entry not found' })
-    if (debt.status === 'SETTLED') return res.status(400).json({ error: 'This debt is already settled' })
-    if (parseFloat(amount) > parseFloat(debt.remaining)) {
-      return res.status(400).json({ error: `Amount exceeds the remaining balance (${parseFloat(debt.remaining)})` })
-    }
+    const updated = await prisma.$transaction(async (tx) => {
+      const debt = await tx.debtEntry.findUnique({ where: { id: req.params.id } })
+      if (!debt) throw Object.assign(new DebtError('Debt entry not found'), { status: 404 })
+      if (debt.status === 'SETTLED') throw new DebtError('This debt is already settled')
+      if (paid > parseFloat(debt.remaining)) {
+        throw new DebtError(`Amount exceeds the remaining balance (${parseFloat(debt.remaining)})`)
+      }
 
-    const newPaidAmount = parseFloat(debt.paidAmount) + parseFloat(amount)
-    const newRemaining = parseFloat(debt.totalAmount) - newPaidAmount
-    const newStatus = newRemaining <= 0 ? 'SETTLED' : 'PARTIAL'
+      const newPaidAmount = parseFloat(debt.paidAmount) + paid
+      const newRemaining = parseFloat(debt.totalAmount) - newPaidAmount
+      const newStatus = newRemaining <= 0 ? 'SETTLED' : 'PARTIAL'
 
-    // Payment record and balance update are saved together or not at all
-    const [, updated] = await prisma.$transaction([
-      prisma.debtPayment.create({
+      await tx.debtPayment.create({
         data: {
           debtEntryId: debt.id,
-          amount: parseFloat(amount),
+          amount: paid,
           notes: notes || null
         }
-      }),
-      prisma.debtEntry.update({
+      })
+      return tx.debtEntry.update({
         where: { id: debt.id },
         data: {
           paidAmount: newPaidAmount,
@@ -82,10 +89,11 @@ router.post('/:id/payment', requirePerm('debts'), async (req, res) => {
         },
         include: { customer: true, payments: true }
       })
-    ])
+    })
 
     res.json({ debt: updated })
   } catch (err) {
+    if (err instanceof DebtError) return res.status(err.status || 400).json({ error: err.message })
     logger.error('Record payment error:', err)
     res.status(500).json({ error: 'Internal server error' })
   }
